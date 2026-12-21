@@ -1,39 +1,27 @@
 # Producto — Instant Product Comparator
 
-**React + TypeScript** app: type a product name, pick the exact match from real options, then compare with real alternatives.
+Simple static page: type any product name and open real Google Shopping, reviews, and Amazon results.
 
-Works for food, personal care, electronics, home goods, cars, and more.
+No API key. No build step. No blank page.
 
 ## Features
 
 - Type any product name
-- Get selectable real product options (via Gemini simulating Google Shopping search)
-- Select one and instantly see real alternative products with prices, differences, pros/cons
-- Direct Google Shopping & Amazon links
-- No demo/fake data — Gemini API key required
+- Instant links to:
+  - Google Shopping
+  - Google Search (reviews & comparison)
+  - Amazon
+- Works for food, razors, electronics, cars, and more
 
-## Setup & Run
+## Live site
 
-```bash
-npm install
-npm run dev
-```
+https://beinginnovator-dev.github.io/Producto/
 
-Get a free Gemini API key at [Google AI Studio](https://aistudio.google.com/apikey) and paste it in the app Settings.
-
-## Deploy to GitHub Pages
-
-1. In repo Settings → Pages → Source: **GitHub Actions**
-2. Push to `main` (or run the workflow manually)
-3. Live site: https://beinginnovator-dev.github.io/Producto/
-
-The included workflow builds and deploys automatically.
+(Just enable GitHub Pages from the `main` branch / root if it is not already.)
 
 ## Tech
 
-- React 18 + TypeScript + Vite
-- Tailwind CSS (CDN)
-- Gemini 2.0 Flash for product search options + comparisons
+Pure HTML + Tailwind CDN. No JavaScript frameworks, no APIs.
 
 ## License
 
