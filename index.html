@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Producto — Location Tweets</title>
-  <meta name="description" content="Post 3-line tweets about places near you." />
+  <meta name="description" content="Post 3-line tweets with images about places near you." />
   <meta name="theme-color" content="#6366f1" />
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
@@ -14,20 +14,19 @@
       <div class="w-10 h-10 rounded-xl bg-indigo-500 flex items-center justify-center text-xl font-bold">P</div>
       <div>
         <h1 class="text-xl font-bold">Producto</h1>
-        <p class="text-xs text-slate-400">Location tweets · min 3 lines</p>
+        <p class="text-xs text-slate-400">Location tweets · min 3 lines + image</p>
       </div>
     </div>
   </header>
 
   <main class="max-w-2xl mx-auto px-4 py-8">
-    <!-- Location picker -->
-    <div class="mb-6">
-      <label class="block text-sm text-slate-400 mb-2">Current location</label>
-      <div class="flex gap-2">
-        <input id="location" type="text" placeholder="e.g. Central Mall, Pune"
-               class="flex-1 px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 focus:border-indigo-500 outline-none" />
-        <button id="setLoc" class="px-4 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-medium">Set</button>
-      </div>
+    <!-- Location with suggestions -->
+    <div class="mb-6 relative">
+      <label class="block text-sm text-slate-400 mb-2">Location (type to search)</label>
+      <input id="location" type="text" placeholder="Start typing e.g. Central Mall Pune"
+             class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 focus:border-indigo-500 outline-none"
+             autocomplete="off" />
+      <div id="suggestions" class="absolute z-10 w-full mt-1 bg-slate-900 border border-slate-700 rounded-xl shadow-lg hidden max-h-60 overflow-auto"></div>
       <p id="currentLoc" class="text-xs text-indigo-400 mt-2"></p>
     </div>
 
@@ -36,7 +35,16 @@
       <label class="block text-sm text-slate-400 mb-2">Tweet about this place (minimum 3 lines)</label>
       <textarea id="tweetText" rows="4" placeholder="Line 1\nLine 2\nLine 3..."
                 class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 focus:border-indigo-500 outline-none resize-none"></textarea>
-      <div class="flex justify-between items-center mt-3">
+
+      <div class="mt-3 flex items-center gap-3">
+        <label class="flex items-center gap-2 text-sm text-slate-400 cursor-pointer">
+          <input type="file" id="imageInput" accept="image/*" class="hidden" />
+          <span class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700">Add image</span>
+        </label>
+        <span id="imageName" class="text-xs text-slate-500"></span>
+      </div>
+
+      <div class="flex justify-between items-center mt-4">
         <span id="lineCount" class="text-xs text-slate-500">0 lines</span>
         <button type="submit" class="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 font-medium disabled:opacity-40" disabled>Post</button>
       </div>
@@ -52,18 +60,23 @@
 
   <script>
     const locationInput = document.getElementById('location');
-    const setLocBtn = document.getElementById('setLoc');
+    const suggestionsEl = document.getElementById('suggestions');
     const currentLocEl = document.getElementById('currentLoc');
     const tweetForm = document.getElementById('tweetForm');
     const tweetText = document.getElementById('tweetText');
     const lineCountEl = document.getElementById('lineCount');
+    const imageInput = document.getElementById('imageInput');
+    const imageNameEl = document.getElementById('imageName');
     const submitBtn = tweetForm.querySelector('button[type="submit"]');
     const feed = document.getElementById('feed');
 
-    const STORAGE_KEY = 'producto_tweets';
+    const STORAGE_KEY = 'producto_tweets_v2';
     const LOC_KEY = 'producto_location';
 
-    // Seed example data if empty
+    let selectedLocation = localStorage.getItem(LOC_KEY) || '';
+    let selectedImage = null;
+    let suggestTimeout = null;
+
     function seedIfEmpty() {
       if (!localStorage.getItem(STORAGE_KEY)) {
         const seed = [
@@ -71,13 +84,8 @@
             id: '1',
             location: 'Central Mall, Pune',
             text: 'Just arrived at Central Mall.\nFood court is packed today.\nTrying the new biryani place on level 2.',
+            image: null,
             time: Date.now() - 3600000
-          },
-          {
-            id: '2',
-            location: 'Central Mall, Pune',
-            text: 'Parking is full on the lower levels.\nBetter to come early on weekends.\nThe new book store is worth checking out.',
-            time: Date.now() - 7200000
           }
         ];
         localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
@@ -91,26 +99,27 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify(tweets));
     }
 
-    function getCurrentLocation() {
-      return localStorage.getItem(LOC_KEY) || '';
-    }
-    function setCurrentLocation(loc) {
-      localStorage.setItem(LOC_KEY, loc);
-      currentLocEl.textContent = loc ? `📍 ${loc}` : '';
+    function updateCurrentLoc() {
+      currentLocEl.textContent = selectedLocation ? `📍 ${selectedLocation}` : 'No location selected';
     }
 
     function countLines(text) {
       return text.split('\n').filter(l => l.trim()).length;
     }
 
+    function updateSubmitState() {
+      const lines = countLines(tweetText.value);
+      lineCountEl.textContent = `${lines} line${lines !== 1 ? 's' : ''}`;
+      submitBtn.disabled = lines < 3 || !selectedLocation;
+    }
+
     function renderFeed() {
-      const loc = getCurrentLocation();
       const tweets = getTweets()
-        .filter(t => !loc || t.location.toLowerCase() === loc.toLowerCase())
+        .filter(t => !selectedLocation || t.location.toLowerCase() === selectedLocation.toLowerCase())
         .sort((a, b) => b.time - a.time);
 
       if (!tweets.length) {
-        feed.innerHTML = `<p class="text-center text-slate-500 py-8">No tweets for this location yet.</p>`;
+        feed.innerHTML = `<p class="text-center text-slate-500 py-8">No tweets for this location yet. Be the first!</p>`;
         return;
       }
 
@@ -118,52 +127,106 @@
         <div class="bg-slate-900 rounded-2xl p-5 border border-slate-800">
           <div class="text-xs text-indigo-400 mb-2">📍 ${t.location}</div>
           <p class="whitespace-pre-line text-slate-200">${t.text}</p>
+          ${t.image ? `<img src="${t.image}" class="mt-3 rounded-xl max-h-64 w-full object-cover" alt="tweet image" />` : ''}
           <div class="text-xs text-slate-500 mt-3">${new Date(t.time).toLocaleString()}</div>
         </div>
       `).join('');
     }
 
+    async function fetchSuggestions(query) {
+      if (query.length < 3) {
+        suggestionsEl.classList.add('hidden');
+        return;
+      }
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=5&addressdetails=1`;
+        const res = await fetch(url, { headers: { 'Accept-Language': 'en' } });
+        const data = await res.json();
+        if (!data.length) {
+          suggestionsEl.classList.add('hidden');
+          return;
+        }
+        suggestionsEl.innerHTML = data.map(item => {
+          const name = item.display_name.split(',').slice(0, 3).join(',');
+          return `<button type="button" class="w-full text-left px-4 py-3 hover:bg-slate-800 text-sm border-b border-slate-800 last:border-0" data-name="${name.replace(/"/g, '"')}">${name}</button>`;
+        }).join('');
+        suggestionsEl.classList.remove('hidden');
+      } catch {
+        suggestionsEl.classList.add('hidden');
+      }
+    }
+
     // Init
     seedIfEmpty();
-    const savedLoc = getCurrentLocation();
-    if (savedLoc) {
-      locationInput.value = savedLoc;
-      currentLocEl.textContent = `📍 ${savedLoc}`;
+    if (selectedLocation) {
+      locationInput.value = selectedLocation;
     }
+    updateCurrentLoc();
     renderFeed();
 
-    setLocBtn.onclick = () => {
-      const loc = locationInput.value.trim();
-      if (!loc) return;
-      setCurrentLocation(loc);
+    locationInput.addEventListener('input', () => {
+      clearTimeout(suggestTimeout);
+      const q = locationInput.value.trim();
+      suggestTimeout = setTimeout(() => fetchSuggestions(q), 400);
+    });
+
+    suggestionsEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      selectedLocation = btn.dataset.name;
+      locationInput.value = selectedLocation;
+      localStorage.setItem(LOC_KEY, selectedLocation);
+      suggestionsEl.classList.add('hidden');
+      updateCurrentLoc();
+      updateSubmitState();
       renderFeed();
-    };
+    });
 
-    tweetText.oninput = () => {
-      const lines = countLines(tweetText.value);
-      lineCountEl.textContent = `${lines} line${lines !== 1 ? 's' : ''}`;
-      submitBtn.disabled = lines < 3 || !getCurrentLocation();
-    };
+    document.addEventListener('click', (e) => {
+      if (!locationInput.contains(e.target) && !suggestionsEl.contains(e.target)) {
+        suggestionsEl.classList.add('hidden');
+      }
+    });
 
-    tweetForm.onsubmit = (e) => {
+    imageInput.addEventListener('change', () => {
+      const file = imageInput.files[0];
+      if (!file) {
+        selectedImage = null;
+        imageNameEl.textContent = '';
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        selectedImage = reader.result;
+        imageNameEl.textContent = file.name;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    tweetText.addEventListener('input', updateSubmitState);
+
+    tweetForm.addEventListener('submit', (e) => {
       e.preventDefault();
-      const loc = getCurrentLocation();
       const text = tweetText.value.trim();
-      if (!loc || countLines(text) < 3) return;
+      if (!selectedLocation || countLines(text) < 3) return;
 
       const tweets = getTweets();
       tweets.push({
         id: Date.now().toString(),
-        location: loc,
+        location: selectedLocation,
         text,
+        image: selectedImage,
         time: Date.now()
       });
       saveTweets(tweets);
+
       tweetText.value = '';
-      lineCountEl.textContent = '0 lines';
-      submitBtn.disabled = true;
+      imageInput.value = '';
+      selectedImage = null;
+      imageNameEl.textContent = '';
+      updateSubmitState();
       renderFeed();
-    };
+    });
   </script>
 </body>
 </html>
