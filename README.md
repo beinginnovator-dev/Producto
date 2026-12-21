@@ -1,31 +1,25 @@
-# Producto — Instant Product Comparator
+# Producto — Location Tweets
 
-Type any product name and see its **content, specifications, price range, and real alternatives** directly in the app.
+Post short tweets (minimum 3 lines) about places near you.
 
-Pure static HTML (no build, no blank page).
+Example: People at Central Mall in Pune can tweet about Central Mall.
 
 ## Features
 
-- Type any product (food, razors, electronics, cars, etc.)
-- Product name, brand, category, description
-- Specifications / content list
-- Approximate price range
-- Real alternative products with differences, pros/cons
-- Google Shopping & Amazon links
+- Set your current location
+- Post tweets with at least 3 lines
+- See tweets for that location
+- Pure static HTML (no backend, no API key)
 
-## Setup
+## Live site
 
-1. Enable GitHub Pages: Settings → Pages → **Deploy from a branch** → `main` / `/(root)`
-2. Open https://beinginnovator-dev.github.io/Producto/
-3. Click **Settings** and paste a free Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey)
-4. Search any product
+https://beinginnovator-dev.github.io/Producto/
 
-The key is stored only in your browser (localStorage).
+Enable GitHub Pages: Settings → Pages → **Deploy from a branch** → `main` / `/(root)`
 
-## Tech
+## Note
 
-- Pure HTML + Tailwind CDN
-- Gemini 3.8 Flash for structured product data
+Tweets are stored in your browser (localStorage) for this demo. For shared real-time tweets across users, a backend (Supabase, etc.) would be needed.
 
 ## License
 
