@@ -20,17 +20,18 @@
   </header>
 
   <main class="max-w-2xl mx-auto px-4 py-8">
-    <!-- Location with suggestions -->
     <div class="mb-6 relative">
-      <label class="block text-sm text-slate-400 mb-2">Location (type to search)</label>
-      <input id="location" type="text" placeholder="Start typing e.g. Central Mall Pune"
-             class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 focus:border-indigo-500 outline-none"
-             autocomplete="off" />
+      <label class="block text-sm text-slate-400 mb-2">Location</label>
+      <div class="flex gap-2">
+        <input id="location" type="text" placeholder="Type a place e.g. Central Mall Pune"
+               class="flex-1 px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 focus:border-indigo-500 outline-none"
+               autocomplete="off" />
+        <button id="setLocBtn" type="button" class="px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 font-medium">Set</button>
+      </div>
       <div id="suggestions" class="absolute z-10 w-full mt-1 bg-slate-900 border border-slate-700 rounded-xl shadow-lg hidden max-h-60 overflow-auto"></div>
-      <p id="currentLoc" class="text-xs text-indigo-400 mt-2"></p>
+      <p id="currentLoc" class="text-xs text-indigo-400 mt-2">No location set</p>
     </div>
 
-    <!-- Compose -->
     <form id="tweetForm" class="mb-8 bg-slate-900 rounded-2xl p-5 border border-slate-800">
       <label class="block text-sm text-slate-400 mb-2">Tweet about this place (minimum 3 lines)</label>
       <textarea id="tweetText" rows="4" placeholder="Line 1\nLine 2\nLine 3..."
@@ -46,20 +47,20 @@
 
       <div class="flex justify-between items-center mt-4">
         <span id="lineCount" class="text-xs text-slate-500">0 lines</span>
-        <button type="submit" class="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 font-medium disabled:opacity-40" disabled>Post</button>
+        <button type="submit" id="postBtn" class="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 font-medium disabled:opacity-40" disabled>Post</button>
       </div>
     </form>
 
-    <!-- Feed -->
     <div id="feed" class="space-y-4"></div>
   </main>
 
   <footer class="text-center text-xs text-slate-600 py-8">
-    Producto · Location-based tweets · Pure static
+    Producto · Location-based tweets
   </footer>
 
   <script>
     const locationInput = document.getElementById('location');
+    const setLocBtn = document.getElementById('setLocBtn');
     const suggestionsEl = document.getElementById('suggestions');
     const currentLocEl = document.getElementById('currentLoc');
     const tweetForm = document.getElementById('tweetForm');
@@ -67,10 +68,10 @@
     const lineCountEl = document.getElementById('lineCount');
     const imageInput = document.getElementById('imageInput');
     const imageNameEl = document.getElementById('imageName');
-    const submitBtn = tweetForm.querySelector('button[type="submit"]');
+    const postBtn = document.getElementById('postBtn');
     const feed = document.getElementById('feed');
 
-    const STORAGE_KEY = 'producto_tweets_v2';
+    const STORAGE_KEY = 'producto_tweets_v3';
     const LOC_KEY = 'producto_location';
 
     let selectedLocation = localStorage.getItem(LOC_KEY) || '';
@@ -79,15 +80,13 @@
 
     function seedIfEmpty() {
       if (!localStorage.getItem(STORAGE_KEY)) {
-        const seed = [
-          {
-            id: '1',
-            location: 'Central Mall, Pune',
-            text: 'Just arrived at Central Mall.\nFood court is packed today.\nTrying the new biryani place on level 2.',
-            image: null,
-            time: Date.now() - 3600000
-          }
-        ];
+        const seed = [{
+          id: '1',
+          location: 'Central Mall, Pune',
+          text: 'Just arrived at Central Mall.\nFood court is packed today.\nTrying the new biryani place on level 2.',
+          image: null,
+          time: Date.now() - 3600000
+        }];
         localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
       }
     }
@@ -99,18 +98,22 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify(tweets));
     }
 
-    function updateCurrentLoc() {
-      currentLocEl.textContent = selectedLocation ? `📍 ${selectedLocation}` : 'No location selected';
-    }
-
-    function countLines(text) {
-      return text.split('\n').filter(l => l.trim()).length;
-    }
-
-    function updateSubmitState() {
-      const lines = countLines(tweetText.value);
+    function updateUI() {
+      currentLocEl.textContent = selectedLocation ? `📍 ${selectedLocation}` : 'No location set — type a place and click Set';
+      const lines = tweetText.value.split('\n').filter(l => l.trim()).length;
       lineCountEl.textContent = `${lines} line${lines !== 1 ? 's' : ''}`;
-      submitBtn.disabled = lines < 3 || !selectedLocation;
+      postBtn.disabled = lines < 3 || !selectedLocation;
+    }
+
+    function setLocation(loc) {
+      selectedLocation = loc.trim();
+      if (selectedLocation) {
+        localStorage.setItem(LOC_KEY, selectedLocation);
+        locationInput.value = selectedLocation;
+      }
+      suggestionsEl.classList.add('hidden');
+      updateUI();
+      renderFeed();
     }
 
     function renderFeed() {
@@ -119,96 +122,88 @@
         .sort((a, b) => b.time - a.time);
 
       if (!tweets.length) {
-        feed.innerHTML = `<p class="text-center text-slate-500 py-8">No tweets for this location yet. Be the first!</p>`;
+        feed.innerHTML = `<p class="text-center text-slate-500 py-8">No tweets for this location yet.</p>`;
         return;
       }
 
       feed.innerHTML = tweets.map(t => `
         <div class="bg-slate-900 rounded-2xl p-5 border border-slate-800">
           <div class="text-xs text-indigo-400 mb-2">📍 ${t.location}</div>
-          <p class="whitespace-pre-line text-slate-200">${t.text}</p>
-          ${t.image ? `<img src="${t.image}" class="mt-3 rounded-xl max-h-64 w-full object-cover" alt="tweet image" />` : ''}
+          <p class="whitespace-pre-line text-slate-200">${escapeHtml(t.text)}</p>
+          ${t.image ? `<img src="${t.image}" class="mt-3 rounded-xl max-h-64 w-full object-cover" alt="tweet" />` : ''}
           <div class="text-xs text-slate-500 mt-3">${new Date(t.time).toLocaleString()}</div>
         </div>
       `).join('');
     }
 
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({'&':'&','<':'<','>':'>','"':'"',"'":'&#39;'}[m]));
+    }
+
     async function fetchSuggestions(query) {
-      if (query.length < 3) {
-        suggestionsEl.classList.add('hidden');
-        return;
-      }
+      if (query.length < 3) { suggestionsEl.classList.add('hidden'); return; }
       try {
-        const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=5&addressdetails=1`;
-        const res = await fetch(url, { headers: { 'Accept-Language': 'en' } });
+        const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=5`;
+        const res = await fetch(url);
         const data = await res.json();
-        if (!data.length) {
-          suggestionsEl.classList.add('hidden');
-          return;
-        }
+        if (!data.length) { suggestionsEl.classList.add('hidden'); return; }
         suggestionsEl.innerHTML = data.map(item => {
-          const name = item.display_name.split(',').slice(0, 3).join(',');
-          return `<button type="button" class="w-full text-left px-4 py-3 hover:bg-slate-800 text-sm border-b border-slate-800 last:border-0" data-name="${name.replace(/"/g, '"')}">${name}</button>`;
+          const name = item.display_name.split(',').slice(0, 3).join(',').trim();
+          return `<button type="button" class="suggest-btn w-full text-left px-4 py-3 hover:bg-slate-800 text-sm border-b border-slate-800 last:border-0" data-name="${escapeHtml(name)}">${escapeHtml(name)}</button>`;
         }).join('');
         suggestionsEl.classList.remove('hidden');
-      } catch {
-        suggestionsEl.classList.add('hidden');
-      }
+      } catch { suggestionsEl.classList.add('hidden'); }
     }
 
     // Init
     seedIfEmpty();
-    if (selectedLocation) {
-      locationInput.value = selectedLocation;
-    }
-    updateCurrentLoc();
+    if (selectedLocation) locationInput.value = selectedLocation;
+    updateUI();
     renderFeed();
+
+    setLocBtn.addEventListener('click', () => setLocation(locationInput.value));
 
     locationInput.addEventListener('input', () => {
       clearTimeout(suggestTimeout);
-      const q = locationInput.value.trim();
-      suggestTimeout = setTimeout(() => fetchSuggestions(q), 400);
+      suggestTimeout = setTimeout(() => fetchSuggestions(locationInput.value.trim()), 400);
+    });
+
+    locationInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        setLocation(locationInput.value);
+      }
     });
 
     suggestionsEl.addEventListener('click', (e) => {
-      const btn = e.target.closest('button');
-      if (!btn) return;
-      selectedLocation = btn.dataset.name;
-      locationInput.value = selectedLocation;
-      localStorage.setItem(LOC_KEY, selectedLocation);
-      suggestionsEl.classList.add('hidden');
-      updateCurrentLoc();
-      updateSubmitState();
-      renderFeed();
+      const btn = e.target.closest('.suggest-btn');
+      if (btn) setLocation(btn.dataset.name);
     });
 
     document.addEventListener('click', (e) => {
-      if (!locationInput.contains(e.target) && !suggestionsEl.contains(e.target)) {
+      if (!e.target.closest('#location') && !e.target.closest('#suggestions')) {
         suggestionsEl.classList.add('hidden');
       }
     });
 
     imageInput.addEventListener('change', () => {
       const file = imageInput.files[0];
-      if (!file) {
-        selectedImage = null;
-        imageNameEl.textContent = '';
-        return;
-      }
+      if (!file) { selectedImage = null; imageNameEl.textContent = ''; return; }
       const reader = new FileReader();
-      reader.onload = () => {
-        selectedImage = reader.result;
-        imageNameEl.textContent = file.name;
-      };
+      reader.onload = () => { selectedImage = reader.result; imageNameEl.textContent = file.name; };
       reader.readAsDataURL(file);
     });
 
-    tweetText.addEventListener('input', updateSubmitState);
+    tweetText.addEventListener('input', updateUI);
 
     tweetForm.addEventListener('submit', (e) => {
       e.preventDefault();
       const text = tweetText.value.trim();
-      if (!selectedLocation || countLines(text) < 3) return;
+      const lines = text.split('\n').filter(l => l.trim()).length;
+      if (!selectedLocation || lines < 3) {
+        alert('Set a location and write at least 3 lines.');
+        return;
+      }
 
       const tweets = getTweets();
       tweets.push({
@@ -224,7 +219,7 @@
       imageInput.value = '';
       selectedImage = null;
       imageNameEl.textContent = '';
-      updateSubmitState();
+      updateUI();
       renderFeed();
     });
   </script>
