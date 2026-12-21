@@ -3,211 +3,166 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Producto — Instant Product Comparator</title>
-  <meta name="description" content="Type any product name to see specs, content, and real alternatives right here." />
+  <title>Producto — Location Tweets</title>
+  <meta name="description" content="Post 3-line tweets about places near you." />
   <meta name="theme-color" content="#6366f1" />
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="min-h-screen bg-slate-950 text-slate-100">
   <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-50">
-    <div class="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-indigo-500 flex items-center justify-center text-xl font-bold">P</div>
-        <div>
-          <h1 class="text-xl font-bold">Producto</h1>
-          <p class="text-xs text-slate-400">Specs & comparison in the app</p>
-        </div>
+    <div class="max-w-2xl mx-auto px-4 py-4 flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-indigo-500 flex items-center justify-center text-xl font-bold">P</div>
+      <div>
+        <h1 class="text-xl font-bold">Producto</h1>
+        <p class="text-xs text-slate-400">Location tweets · min 3 lines</p>
       </div>
-      <button id="settingsBtn" class="text-sm px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700">Settings</button>
     </div>
   </header>
 
-  <main class="max-w-4xl mx-auto px-4 py-10">
-    <section class="text-center mb-8">
-      <h2 class="text-3xl md:text-4xl font-bold mb-3 bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent">
-        Type a product. See specs & alternatives here.
-      </h2>
-      <p class="text-slate-400">Food, razors, electronics, cars — content and specifications shown directly.</p>
-    </section>
-
-    <form id="searchForm" class="max-w-2xl mx-auto mb-8">
+  <main class="max-w-2xl mx-auto px-4 py-8">
+    <!-- Location picker -->
+    <div class="mb-6">
+      <label class="block text-sm text-slate-400 mb-2">Current location</label>
       <div class="flex gap-2">
-        <input id="query" type="text" placeholder="e.g. Gillette Fusion5 razor, Toyota Camry Hybrid, oat milk..."
-               class="flex-1 px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 focus:border-indigo-500 outline-none" required autofocus />
-        <button type="submit" class="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-medium">Search</button>
+        <input id="location" type="text" placeholder="e.g. Central Mall, Pune"
+               class="flex-1 px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 focus:border-indigo-500 outline-none" />
+        <button id="setLoc" class="px-4 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-medium">Set</button>
+      </div>
+      <p id="currentLoc" class="text-xs text-indigo-400 mt-2"></p>
+    </div>
+
+    <!-- Compose -->
+    <form id="tweetForm" class="mb-8 bg-slate-900 rounded-2xl p-5 border border-slate-800">
+      <label class="block text-sm text-slate-400 mb-2">Tweet about this place (minimum 3 lines)</label>
+      <textarea id="tweetText" rows="4" placeholder="Line 1\nLine 2\nLine 3..."
+                class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 focus:border-indigo-500 outline-none resize-none"></textarea>
+      <div class="flex justify-between items-center mt-3">
+        <span id="lineCount" class="text-xs text-slate-500">0 lines</span>
+        <button type="submit" class="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 font-medium disabled:opacity-40" disabled>Post</button>
       </div>
     </form>
 
-    <div id="loading" class="hidden text-center py-10">
-      <div class="inline-block w-10 h-10 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
-      <p class="mt-4 text-slate-400">Fetching product content and specs…</p>
-    </div>
-
-    <div id="error" class="hidden mb-6 p-4 rounded-xl bg-red-900/40 border border-red-700 text-red-200 max-w-2xl mx-auto"></div>
-
-    <div id="results" class="hidden space-y-6"></div>
+    <!-- Feed -->
+    <div id="feed" class="space-y-4"></div>
   </main>
 
-  <!-- Settings modal -->
-  <div id="modal" class="fixed inset-0 bg-black/70 z-50 hidden items-center justify-center p-4">
-    <div class="bg-slate-900 rounded-2xl p-6 max-w-md w-full border border-slate-700">
-      <h3 class="text-lg font-semibold mb-4">Gemini API Key (required)</h3>
-      <input id="apiKeyInput" type="password" placeholder="AIza..."
-             class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 mb-2" />
-      <p class="text-xs text-slate-500 mb-4">
-        Free key from <a href="https://aistudio.google.com/apikey" target="_blank" class="text-indigo-400">Google AI Studio</a>.
-        Stored only in this browser. Used with gemini-3.8-flash to show real product data.
-      </p>
-      <div class="flex gap-2">
-        <button id="saveKey" class="flex-1 py-2 rounded-lg bg-indigo-600 font-medium">Save</button>
-        <button id="closeModal" class="flex-1 py-2 rounded-lg bg-slate-800">Cancel</button>
-      </div>
-    </div>
-  </div>
-
   <footer class="text-center text-xs text-slate-600 py-8">
-    Producto · Product content & specs shown in-app · Pure static HTML
+    Producto · Location-based tweets · Pure static
   </footer>
 
   <script>
-    const form = document.getElementById('searchForm');
-    const queryInput = document.getElementById('query');
-    const loading = document.getElementById('loading');
-    const errorEl = document.getElementById('error');
-    const results = document.getElementById('results');
-    const modal = document.getElementById('modal');
-    const apiKeyInput = document.getElementById('apiKeyInput');
-    const settingsBtn = document.getElementById('settingsBtn');
-    const saveKeyBtn = document.getElementById('saveKey');
-    const closeModalBtn = document.getElementById('closeModal');
+    const locationInput = document.getElementById('location');
+    const setLocBtn = document.getElementById('setLoc');
+    const currentLocEl = document.getElementById('currentLoc');
+    const tweetForm = document.getElementById('tweetForm');
+    const tweetText = document.getElementById('tweetText');
+    const lineCountEl = document.getElementById('lineCount');
+    const submitBtn = tweetForm.querySelector('button[type="submit"]');
+    const feed = document.getElementById('feed');
 
-    function getKey() { return localStorage.getItem('geminiKey') || ''; }
-    function setKey(k) { k ? localStorage.setItem('geminiKey', k) : localStorage.removeItem('geminiKey'); }
+    const STORAGE_KEY = 'producto_tweets';
+    const LOC_KEY = 'producto_location';
 
-    settingsBtn.onclick = () => { apiKeyInput.value = getKey(); modal.classList.remove('hidden'); modal.classList.add('flex'); };
-    closeModalBtn.onclick = () => { modal.classList.add('hidden'); modal.classList.remove('flex'); };
-    saveKeyBtn.onclick = () => { setKey(apiKeyInput.value.trim()); modal.classList.add('hidden'); modal.classList.remove('flex'); };
+    // Seed example data if empty
+    function seedIfEmpty() {
+      if (!localStorage.getItem(STORAGE_KEY)) {
+        const seed = [
+          {
+            id: '1',
+            location: 'Central Mall, Pune',
+            text: 'Just arrived at Central Mall.\nFood court is packed today.\nTrying the new biryani place on level 2.',
+            time: Date.now() - 3600000
+          },
+          {
+            id: '2',
+            location: 'Central Mall, Pune',
+            text: 'Parking is full on the lower levels.\nBetter to come early on weekends.\nThe new book store is worth checking out.',
+            time: Date.now() - 7200000
+          }
+        ];
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
+      }
+    }
 
-    form.onsubmit = async (e) => {
-      e.preventDefault();
-      const q = queryInput.value.trim();
-      if (!q) return;
+    function getTweets() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch { return []; }
+    }
+    function saveTweets(tweets) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(tweets));
+    }
 
-      const key = getKey();
-      if (!key) {
-        errorEl.textContent = 'Please add your free Gemini API key in Settings.';
-        errorEl.classList.remove('hidden');
-        settingsBtn.click();
+    function getCurrentLocation() {
+      return localStorage.getItem(LOC_KEY) || '';
+    }
+    function setCurrentLocation(loc) {
+      localStorage.setItem(LOC_KEY, loc);
+      currentLocEl.textContent = loc ? `📍 ${loc}` : '';
+    }
+
+    function countLines(text) {
+      return text.split('\n').filter(l => l.trim()).length;
+    }
+
+    function renderFeed() {
+      const loc = getCurrentLocation();
+      const tweets = getTweets()
+        .filter(t => !loc || t.location.toLowerCase() === loc.toLowerCase())
+        .sort((a, b) => b.time - a.time);
+
+      if (!tweets.length) {
+        feed.innerHTML = `<p class="text-center text-slate-500 py-8">No tweets for this location yet.</p>`;
         return;
       }
 
-      errorEl.classList.add('hidden');
-      results.classList.add('hidden');
-      loading.classList.remove('hidden');
-
-      const prompt = `You are a product expert. For the product query "${q}", return realistic current information as if from Google Shopping and product pages.
-
-Include:
-- Exact product name, brand, category
-- Key specifications / content (bullet list of real features, ingredients, materials, technical specs, etc.)
-- Approximate current price range in USD
-- Short description
-- 4 real alternative products a shopper would consider (existing brands/models only)
-
-Respond ONLY with valid JSON:
-{
-  "name": "...",
-  "brand": "...",
-  "category": "...",
-  "priceRange": "$X - $Y",
-  "description": "...",
-  "specs": ["...", "..."],
-  "similar": [
-    {
-      "name": "...",
-      "price": "$...",
-      "differences": "...",
-      "pro": "...",
-      "con": "...",
-      "search": "..."
+      feed.innerHTML = tweets.map(t => `
+        <div class="bg-slate-900 rounded-2xl p-5 border border-slate-800">
+          <div class="text-xs text-indigo-400 mb-2">📍 ${t.location}</div>
+          <p class="whitespace-pre-line text-slate-200">${t.text}</p>
+          <div class="text-xs text-slate-500 mt-3">${new Date(t.time).toLocaleString()}</div>
+        </div>
+      `).join('');
     }
-  ]
-}`;
 
-      try {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${key}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
-          }
-        );
+    // Init
+    seedIfEmpty();
+    const savedLoc = getCurrentLocation();
+    if (savedLoc) {
+      locationInput.value = savedLoc;
+      currentLocEl.textContent = `📍 ${savedLoc}`;
+    }
+    renderFeed();
 
-        const data = await res.json();
-        if (!res.ok || !data.candidates?.[0]?.content?.parts?.[0]?.text) {
-          throw new Error(data.error?.message || 'Request failed');
-        }
+    setLocBtn.onclick = () => {
+      const loc = locationInput.value.trim();
+      if (!loc) return;
+      setCurrentLocation(loc);
+      renderFeed();
+    };
 
-        let text = data.candidates[0].content.parts[0].text;
-        text = text.replace(/```json|```/g, '').trim();
-        const product = JSON.parse(text);
+    tweetText.oninput = () => {
+      const lines = countLines(tweetText.value);
+      lineCountEl.textContent = `${lines} line${lines !== 1 ? 's' : ''}`;
+      submitBtn.disabled = lines < 3 || !getCurrentLocation();
+    };
 
-        results.innerHTML = `
-          <div class="bg-slate-900 rounded-2xl p-6 border border-slate-800">
-            <div class="text-xs text-indigo-400 mb-1">${product.category || ''}</div>
-            <h3 class="text-2xl font-bold">${product.name || q}</h3>
-            ${product.brand ? `<p class="text-slate-400">${product.brand}</p>` : ''}
-            <p class="mt-2 text-lg font-semibold text-green-400">${product.priceRange || ''}</p>
-            ${product.description ? `<p class="mt-3 text-sm text-slate-300">${product.description}</p>` : ''}
-            ${product.specs && product.specs.length ? `
-              <h4 class="mt-4 font-semibold">Specifications & Content</h4>
-              <ul class="mt-2 text-sm text-slate-300 list-disc list-inside space-y-1">
-                ${product.specs.map(s => `<li>${s}</li>`).join('')}
-              </ul>
-            ` : ''}
-          </div>
+    tweetForm.onsubmit = (e) => {
+      e.preventDefault();
+      const loc = getCurrentLocation();
+      const text = tweetText.value.trim();
+      if (!loc || countLines(text) < 3) return;
 
-          ${product.similar && product.similar.length ? `
-            <div>
-              <h4 class="text-xl font-semibold mb-4">Real Alternatives</h4>
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                ${product.similar.map(s => `
-                  <div class="bg-slate-900 rounded-2xl p-5 border border-slate-800">
-                    <div class="flex justify-between items-start">
-                      <h5 class="font-semibold">${s.name}</h5>
-                      <span class="text-green-400 font-medium">${s.price || ''}</span>
-                    </div>
-                    <p class="text-sm text-slate-400 mt-2">${s.differences || ''}</p>
-                    <div class="mt-3 flex flex-wrap gap-2 text-xs">
-                      ${s.pro ? `<span class="px-2 py-1 rounded bg-green-900/40 text-green-300">Pro: ${s.pro}</span>` : ''}
-                      ${s.con ? `<span class="px-2 py-1 rounded bg-red-900/40 text-red-300">Con: ${s.con}</span>` : ''}
-                    </div>
-                    <div class="mt-4 flex gap-2">
-                      <a href="https://www.google.com/search?tbm=shop&q=${encodeURIComponent(s.search || s.name)}" target="_blank" rel="noreferrer"
-                         class="flex-1 text-center py-2 text-sm rounded-lg bg-indigo-600 hover:bg-indigo-500">Google Shopping</a>
-                      <a href="https://www.amazon.com/s?k=${encodeURIComponent(s.search || s.name)}" target="_blank" rel="noreferrer"
-                         class="flex-1 text-center py-2 text-sm rounded-lg bg-slate-700 hover:bg-slate-600">Amazon</a>
-                    </div>
-                  </div>
-                `).join('')}
-              </div>
-            </div>
-          ` : ''}
-
-          <div class="text-center">
-            <button onclick="document.getElementById('results').classList.add('hidden'); document.getElementById('query').value=''; document.getElementById('query').focus();"
-                    class="px-6 py-2 rounded-lg bg-slate-800 hover:bg-slate-700">New search</button>
-          </div>
-        `;
-
-        results.classList.remove('hidden');
-      } catch (err) {
-        errorEl.textContent = err.message || 'Failed to load product data. Check your API key and try again.';
-        errorEl.classList.remove('hidden');
-      } finally {
-        loading.classList.add('hidden');
-      }
+      const tweets = getTweets();
+      tweets.push({
+        id: Date.now().toString(),
+        location: loc,
+        text,
+        time: Date.now()
+      });
+      saveTweets(tweets);
+      tweetText.value = '';
+      lineCountEl.textContent = '0 lines';
+      submitBtn.disabled = true;
+      renderFeed();
     };
   </script>
 </body>
