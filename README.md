@@ -1,16 +1,16 @@
-# Producto — Instant Product Scanner & Comparator
+# Producto — Instant Product Comparator
 
-**React + TypeScript** app that scans any product image or barcode and compares it with real alternatives.
+**React + TypeScript** app: type a product name, pick the exact match from real options, then compare with real alternatives.
 
 Works for food, personal care, electronics, home goods, cars, and more.
 
 ## Features
 
-- Camera scan or image upload
-- Barcode / QR scan (real data via Open Food Facts)
-- **Real AI comparison** using Google Gemini (free tier) — identifies the product and suggests actual alternative products with realistic prices and differences
+- Type any product name
+- Get selectable real product options (via Gemini simulating Google Shopping search)
+- Select one and instantly see real alternative products with prices, differences, pros/cons
 - Direct Google Shopping & Amazon links
-- No demo/fake data — API key required for image analysis
+- No demo/fake data — Gemini API key required
 
 ## Setup & Run
 
@@ -33,9 +33,7 @@ The included workflow builds and deploys automatically.
 
 - React 18 + TypeScript + Vite
 - Tailwind CSS (CDN)
-- html5-qrcode for barcodes
-- Gemini 2.0 Flash for vision + comparison
-- Open Food Facts for barcodes
+- Gemini 2.0 Flash for product search options + comparisons
 
 ## License
 
