@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gym Stats Tracker</title>
+<style>
+body { font-family: system-ui, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; background: #f5f5f5; }
+h1 { color: #2c3e50; }
+.card { background: white; padding: 20px; border-radius: 8px; margin: 10px 0; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+button { background: #3498db; color: white; border: none; padding: 10px 16px; border-radius: 4px; cursor: pointer; margin: 5px; }
+button:hover { background: #2980b9; }
+input, select, textarea { padding: 8px; margin: 5px 0; width: 100%; box-sizing: border-box; }
+.set-row { display: flex; gap: 10px; margin: 5px 0; }
+.set-row input { flex: 1; }
+.workout-item { border-bottom: 1px solid #eee; padding: 10px 0; }
+</style>
+</head>
+<body>
+<h1>Gym Stats Tracker</h1>
+<div id="app">
+  <div class="card">
+    <button onclick="showAdd()">Add Workout</button>
+    <button onclick="showList()">List Workouts</button>
+  </div>
+  <div id="content"></div>
+</div>
+<script>
+let workouts = JSON.parse(localStorage.getItem('workouts') || '[]');
+function save() { localStorage.setItem('workouts', JSON.stringify(workouts)); }
+function nextId() { return workouts.length ? Math.max(...workouts.map(w => w.id)) + 1 : 1; }
+
+function showAdd() {
+  document.getElementById('content').innerHTML = `
+    <div class="card">
+      <h2>Add Workout</h2>
+      <label>Date</label>
+      <input type="date" id="date" value="${new Date().toISOString().slice(0,10)}">
+      <div id="exercises"></div>
+      <button onclick="addExercise()">+ Add Exercise</button>
+      <label>Notes</label>
+      <textarea id="notes" rows="2"></textarea>
+      <button onclick="saveWorkout()">Save Workout</button>
+    </div>`;
+  addExercise();
+}
+
+function addExercise() {
+  const div = document.createElement('div');
+  div.className = 'exercise';
+  div.innerHTML = `
+    <hr>
+    <input placeholder="Exercise name" class="ex-name">
+    <div class="sets"></div>
+    <button onclick="addSet(this)">+ Add Set</button>
+    <input placeholder="Notes" class="ex-notes">
+  `;
+  document.getElementById('exercises').appendChild(div);
+  addSet(div.querySelector('button'));
+}
+
+function addSet(btn) {
+  const sets = btn.previousElementSibling;
+  const row = document.createElement('div');
+  row.className = 'set-row';
+  row.innerHTML = `
+    <input type="number" placeholder="Reps" class="reps" min="1">
+    <input type="number" placeholder="Weight" class="weight" step="0.5" min="0">
+    <select class="unit"><option>kg</option><option>lb</option></select>
+  `;
+  sets.appendChild(row);
+}
+
+function saveWorkout() {
+  const date = document.getElementById('date').value;
+  const notes = document.getElementById('notes').value;
+  const exercises = [];
+  document.querySelectorAll('.exercise').forEach(ex => {
+    const name = ex.querySelector('.ex-name').value.trim();
+    if (!name) return;
+    const sets = [];
+    ex.querySelectorAll('.set-row').forEach(row => {
+      const reps = parseInt(row.querySelector('.reps').value);
+      const weight = parseFloat(row.querySelector('.weight').value);
+      const unit = row.querySelector('.unit').value;
+      if (reps > 0 && !isNaN(weight)) sets.push({reps, weight, unit});
+    });
+    if (sets.length) exercises.push({name, sets, notes: ex.querySelector('.ex-notes').value});
+  });
+  if (!exercises.length) return alert('Add at least one exercise with sets');
+  workouts.push({id: nextId(), date, exercises, notes});
+  save();
+  alert('Workout saved!');
+  showList();
+}
+
+function showList() {
+  let html = '<div class="card"><h2>Workouts</h2>';
+  if (!workouts.length) html += '<p>No workouts yet.</p>';
+  else workouts.slice().reverse().forEach(w => {
+    html += `<div class="workout-item">
+      <strong>#${w.id} - ${w.date}</strong> (${w.exercises.length} exercises)<br>
+      <small>${w.notes || ''}</small>
+      <button onclick="showDetail(${w.id})">View</button>
+    </div>`;
+  });
+  html += '</div>';
+  document.getElementById('content').innerHTML = html;
+}
+
+function showDetail(id) {
+  const w = workouts.find(x => x.id === id);
+  if (!w) return;
+  let html = `<div class="card"><h2>Workout #${w.id}</h2><p>Date: ${w.date}</p><p>${w.notes || ''}</p>`;
+  w.exercises.forEach((ex, i) => {
+    html += `<h3>${i+1}. ${ex.name}</h3>`;
+    if (ex.notes) html += `<p><em>${ex.notes}</em></p>`;
+    ex.sets.forEach((s, j) => {
+      html += `<div>Set ${j+1}: ${s.reps} reps @ ${s.weight} ${s.unit}</div>`;
+    });
+  });
+  html += '<button onclick="showList()">Back</button></div>';
+  document.getElementById('content').innerHTML = html;
+}
+showList();
+</script>
+</body>
+</html>
