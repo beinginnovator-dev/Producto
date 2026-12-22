@@ -1,53 +1,26 @@
-# Gym Stats Tracker
+# Gym Tracker (Golang)
 
-A simple command-line application written in Go for recording and viewing gym workout statistics.
+A full web application written in **Golang** for recording gym workouts.
 
 ## Features
+- Exercise categories (Chest, Back, Shoulders, Arms, Legs, Core)
+- Predefined common exercises + custom
+- Sets, reps, weight, optional RPE
+- Workout timer & volume calculation
+- History and basic stats
+- Data persisted to `workouts.json`
 
-- Add new workout sessions with date
-- Record multiple exercises per workout
-- Track sets, reps, and weight (kg or lb) for each exercise
-- Optional notes for exercises and workouts
-- List all past workouts
-- View detailed information for any workout
-- Data persisted in `workouts.json`
-
-## Building
-
-Requires Go 1.21 or later.
+## Run locally
 
 ```bash
+go run .
+# or
 go build -o gym-tracker .
-```
-
-## Usage
-
-Run the binary:
-
-```bash
 ./gym-tracker
 ```
 
-You'll see a menu:
+Open http://localhost:8080
 
-1. Add new workout
-2. List workouts
-3. View workout details
-4. Exit
-
-### Example flow for adding a workout
-
-1. Enter date (or press Enter for today)
-2. Enter exercise name (e.g. "Bench Press")
-3. Enter sets: reps, weight, unit
-4. Press Enter on reps to finish sets for that exercise
-5. Add more exercises or press Enter to finish
-6. Optional workout notes
-
-## Data
-
-Workouts are stored in `workouts.json` in the current directory. The file is created automatically.
-
-## License
-
-MIT
+## Deploy
+This is a standard Go HTTP server. Deploy to Railway, Render, Fly.io, or any platform that supports Go binaries.
+Cloudflare Workers does not natively host long-running Go servers; use the platforms above for the Go version.
