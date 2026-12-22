@@ -1,0 +1,7 @@
+name = "gym-tracker"
+main = "worker.mjs"
+compatibility_date = "2026-12-22"
+
+[build]
+command = "go run github.com/syumai/workers-go/cmd/workers-assets-gen@latest"
+watch_dir = "main.go"

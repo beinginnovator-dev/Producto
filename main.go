@@ -1,3 +1,5 @@
+//go:build js && wasm
+
 package main
 
 import (
@@ -5,9 +7,9 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
-	"os"
-	"strconv"
-	"time"
+	"sync"
+
+	"github.com/syumai/workers-go"
 )
 
 type Set struct {
@@ -33,33 +35,11 @@ type Workout struct {
 	Notes     string     `json:"notes,omitempty"`
 }
 
-const dataFile = "workouts.json"
-
-var workouts []Workout
-
-func loadWorkouts() {
-	data, err := os.ReadFile(dataFile)
-	if err != nil {
-		workouts = []Workout{}
-		return
-	}
-	json.Unmarshal(data, &workouts)
-}
-
-func saveWorkouts() {
-	data, _ := json.MarshalIndent(workouts, "", "  ")
-	os.WriteFile(dataFile, data, 0644)
-}
-
-func nextID() int {
-	max := 0
-	for _, w := range workouts {
-		if w.ID > max {
-			max = w.ID
-		}
-	}
-	return max + 1
-}
+var (
+	mu       sync.Mutex
+	workouts []Workout
+	nextID   = 1
+)
 
 func calcVolume(w *Workout) int {
 	total := 0
@@ -78,6 +58,9 @@ func indexHandler(w http.ResponseWriter, r *http.Request) {
 
 func apiWorkoutsHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
+	mu.Lock()
+	defer mu.Unlock()
+
 	switch r.Method {
 	case "GET":
 		json.NewEncoder(w).Encode(workouts)
@@ -87,10 +70,10 @@ func apiWorkoutsHandler(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, err.Error(), 400)
 			return
 		}
-		wo.ID = nextID()
+		wo.ID = nextID
+		nextID++
 		wo.Volume = calcVolume(&wo)
 		workouts = append(workouts, wo)
-		saveWorkouts()
 		json.NewEncoder(w).Encode(wo)
 	default:
 		http.Error(w, "Method not allowed", 405)
@@ -98,16 +81,9 @@ func apiWorkoutsHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func main() {
-	loadWorkouts()
 	http.HandleFunc("/", indexHandler)
 	http.HandleFunc("/api/workouts", apiWorkoutsHandler)
-
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8080"
-	}
-	fmt.Println("Gym Tracker running on http://localhost:" + port)
-	http.ListenAndServe(":"+port, nil)
+	workers.Serve(nil)
 }
 
 const htmlTemplate = `<!DOCTYPE html>
@@ -115,7 +91,7 @@ const htmlTemplate = `<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Gym Tracker (Go)</title>
+<title>Gym Tracker (Go on Cloudflare)</title>
 <style>
 :root { --bg:#0f1419; --card:#1a2332; --accent:#00d4aa; --text:#e7ecf3; --muted:#8b9bb4; }
 body { margin:0; font-family:system-ui; background:var(--bg); color:var(--text); }
@@ -135,7 +111,7 @@ body { margin:0; font-family:system-ui; background:var(--bg); color:var(--text);
 </head>
 <body>
 <div class="header">
-  <h1>Gym Tracker <small style="color:var(--accent);font-size:0.6em;">Go</small></h1>
+  <h1>Gym Tracker <small style="color:var(--accent);font-size:0.6em;">Go + CF</small></h1>
   <div class="nav">
     <button onclick="show('log')" id="tlog">Log</button>
     <button onclick="show('history')" id="thist">History</button>
@@ -245,7 +221,7 @@ async function finishW() {
 }
 function renderHistory() {
   const app = document.getElementById('app');
-  if(!workouts.length) { app.innerHTML='<div class="card">No workouts yet</div>'; return; }
+  if(!workouts.length) { app.innerHTML='<div class="card">No workouts yet (data is in-memory on Workers)</div>'; return; }
   app.innerHTML = '<div class="card"><h2>History</h2>' + workouts.slice().reverse().map(w=>`
     <div style="padding:10px 0;border-bottom:1px solid #2a3a4e;cursor:pointer" onclick="view(${w.id})">
       <b>${w.name||'Workout'} #${w.id}</b> — ${w.date}<br>

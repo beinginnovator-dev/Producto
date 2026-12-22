@@ -1,26 +1,38 @@
-# Gym Tracker (Golang)
+# Gym Tracker — Golang on Cloudflare Workers
 
-A full web application written in **Golang** for recording gym workouts.
+This project runs the Gym Tracker as a **Go HTTP server on Cloudflare Workers** using [workers-go](https://github.com/syumai/workers-go).
 
 ## Features
-- Exercise categories (Chest, Back, Shoulders, Arms, Legs, Core)
-- Predefined common exercises + custom
-- Sets, reps, weight, optional RPE
-- Workout timer & volume calculation
-- History and basic stats
-- Data persisted to `workouts.json`
+- Full Go backend (`net/http` handlers)
+- Exercise categories + predefined exercises
+- Sets, reps, weight, RPE
+- History & basic stats
+- In-memory storage (resets on cold start — add KV for persistence)
 
-## Run locally
+## Deploy to Cloudflare
 
+### Prerequisites
+- Node.js + npm
+- Go 1.21+
+- Cloudflare account
+
+### Steps
 ```bash
-go run .
-# or
-go build -o gym-tracker .
-./gym-tracker
+git clone https://github.com/beinginnovator-dev/Producto.git
+cd Producto
+npm install
+npx wrangler login
+npx wrangler deploy
 ```
 
-Open http://localhost:8080
+You will get a URL like `https://gym-tracker.<your-subdomain>.workers.dev`
 
-## Deploy
-This is a standard Go HTTP server. Deploy to Railway, Render, Fly.io, or any platform that supports Go binaries.
-Cloudflare Workers does not natively host long-running Go servers; use the platforms above for the Go version.
+### Local development
+```bash
+npx wrangler dev
+```
+
+## Notes
+- Data is currently **in-memory** (lost when the Worker isolates).  
+  For permanent storage, bind a KV namespace and update the handlers.
+- The same Go code can also be run locally with a small change (remove the `//go:build js && wasm` line and use `http.ListenAndServe`).
