@@ -2,127 +2,319 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>Gym Stats Tracker</title>
 <style>
-body { font-family: system-ui, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; background: #f5f5f5; }
-h1 { color: #2c3e50; }
-.card { background: white; padding: 20px; border-radius: 8px; margin: 10px 0; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
-button { background: #3498db; color: white; border: none; padding: 10px 16px; border-radius: 4px; cursor: pointer; margin: 5px; }
-button:hover { background: #2980b9; }
-input, select, textarea { padding: 8px; margin: 5px 0; width: 100%; box-sizing: border-box; }
-.set-row { display: flex; gap: 10px; margin: 5px 0; }
-.set-row input { flex: 1; }
-.workout-item { border-bottom: 1px solid #eee; padding: 10px 0; }
+:root {
+  --bg: #0f1419;
+  --card: #1a2332;
+  --accent: #00d4aa;
+  --accent2: #3b82f6;
+  --text: #e7ecf3;
+  --muted: #8b9bb4;
+  --danger: #ef4444;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+.header { background: var(--card); padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #2a3a4e; position: sticky; top: 0; z-index: 10; }
+.header h1 { margin: 0; font-size: 1.4rem; }
+.nav { display: flex; gap: 8px; }
+.nav button, .btn { background: var(--accent2); color: white; border: none; padding: 10px 16px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+.nav button.active { background: var(--accent); color: #0f1419; }
+.container { max-width: 900px; margin: 0 auto; padding: 16px; }
+.card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 16px; border: 1px solid #2a3a4e; }
+h2 { margin-top: 0; }
+.category-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.category-tabs button { background: #2a3a4e; color: var(--text); border: none; padding: 8px 12px; border-radius: 20px; cursor: pointer; }
+.category-tabs button.active { background: var(--accent); color: #0f1419; }
+.exercise-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.exercise-item { background: #243044; padding: 12px; border-radius: 8px; cursor: pointer; border: 1px solid transparent; }
+.exercise-item:hover, .exercise-item.selected { border-color: var(--accent); }
+.set-row { display: grid; grid-template-columns: 40px 1fr 1fr 1fr 40px; gap: 8px; align-items: center; margin: 8px 0; }
+.set-row input, .set-row select { background: #0f1419; color: var(--text); border: 1px solid #2a3a4e; padding: 8px; border-radius: 6px; width: 100%; }
+.timer { font-size: 1.5rem; font-weight: bold; color: var(--accent); }
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.stat { text-align: center; padding: 12px; background: #243044; border-radius: 8px; }
+.stat .value { font-size: 1.6rem; font-weight: bold; color: var(--accent); }
+.workout-item { padding: 12px 0; border-bottom: 1px solid #2a3a4e; cursor: pointer; }
+.workout-item:last-child { border-bottom: none; }
+.hidden { display: none; }
+.btn-small { padding: 6px 10px; font-size: 0.85rem; }
+.btn-danger { background: var(--danger); }
+.rest-timer { position: fixed; bottom: 20px; right: 20px; background: var(--accent); color: #0f1419; padding: 16px 20px; border-radius: 12px; font-weight: bold; display: none; }
 </style>
 </head>
 <body>
-<h1>Gym Stats Tracker</h1>
-<div id="app">
-  <div class="card">
-    <button onclick="showAdd()">Add Workout</button>
-    <button onclick="showList()">List Workouts</button>
+<div class="header">
+  <h1>Gym Tracker</h1>
+  <div class="nav">
+    <button onclick="showTab('log')" id="tab-log">Log</button>
+    <button onclick="showTab('history')" id="tab-history">History</button>
+    <button onclick="showTab('stats')" id="tab-stats">Stats</button>
   </div>
-  <div id="content"></div>
 </div>
-<script>
-let workouts = JSON.parse(localStorage.getItem('workouts') || '[]');
-function save() { localStorage.setItem('workouts', JSON.stringify(workouts)); }
-function nextId() { return workouts.length ? Math.max(...workouts.map(w => w.id)) + 1 : 1; }
+<div class="container" id="app"></div>
+<div class="rest-timer" id="restTimer"></div>
 
-function showAdd() {
-  document.getElementById('content').innerHTML = `
+<script>
+const CATEGORIES = {
+  Chest: ["Bench Press (Barbell)", "Bench Press (Dumbbell)", "Incline Bench Press", "Decline Bench Press", "Chest Fly (Dumbbell)", "Push-Up", "Cable Crossover", "Pec Deck"],
+  Back: ["Deadlift", "Pull-Up", "Lat Pulldown", "Bent Over Row (Barbell)", "Seated Cable Row", "Dumbbell Row", "Face Pull", "T-Bar Row"],
+  Shoulders: ["Overhead Press (Barbell)", "Dumbbell Shoulder Press", "Lateral Raise", "Front Raise", "Rear Delt Fly", "Arnold Press", "Upright Row"],
+  Biceps: ["Barbell Curl", "Dumbbell Curl", "Hammer Curl", "Preacher Curl", "Concentration Curl", "Cable Curl"],
+  Triceps: ["Tricep Pushdown", "Skull Crusher", "Overhead Extension", "Dips", "Close Grip Bench Press", "Kickback"],
+  Legs: ["Squat (Barbell)", "Front Squat", "Leg Press", "Lunges", "Romanian Deadlift", "Leg Curl", "Leg Extension", "Calf Raise", "Hip Thrust", "Bulgarian Split Squat"],
+  Core: ["Plank", "Crunches", "Leg Raise", "Russian Twist", "Ab Wheel", "Cable Crunch", "Hanging Knee Raise"]
+};
+
+let workouts = JSON.parse(localStorage.getItem('gym_workouts') || '[]');
+let currentTab = 'log';
+let currentWorkout = null;
+let workoutStart = null;
+let restInterval = null;
+let restSeconds = 0;
+
+function save() {
+  localStorage.setItem('gym_workouts', JSON.stringify(workouts));
+}
+
+function nextId() {
+  return workouts.length ? Math.max(...workouts.map(w => w.id)) + 1 : 1;
+}
+
+function showTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  render();
+}
+
+function render() {
+  const app = document.getElementById('app');
+  if (currentTab === 'log') renderLog(app);
+  else if (currentTab === 'history') renderHistory(app);
+  else renderStats(app);
+}
+
+function renderLog(app) {
+  if (!currentWorkout) {
+    app.innerHTML = `
+      <div class="card">
+        <h2>Start Workout</h2>
+        <label>Workout Name (optional)</label>
+        <input type="text" id="workoutName" placeholder="e.g. Push Day" style="width:100%;padding:10px;background:#0f1419;color:var(--text);border:1px solid #2a3a4e;border-radius:8px;margin:8px 0;">
+        <label>Date</label>
+        <input type="date" id="workoutDate" value="${new Date().toISOString().slice(0,10)}" style="width:100%;padding:10px;background:#0f1419;color:var(--text);border:1px solid #2a3a4e;border-radius:8px;margin:8px 0;">
+        <button class="btn" onclick="startWorkout()">Start Workout</button>
+      </div>`;
+    return;
+  }
+  const duration = workoutStart ? Math.floor((Date.now() - workoutStart) / 1000) : 0;
+  const mins = Math.floor(duration / 60);
+  const secs = duration % 60;
+  app.innerHTML = `
     <div class="card">
-      <h2>Add Workout</h2>
-      <label>Date</label>
-      <input type="date" id="date" value="${new Date().toISOString().slice(0,10)}">
-      <div id="exercises"></div>
-      <button onclick="addExercise()">+ Add Exercise</button>
-      <label>Notes</label>
-      <textarea id="notes" rows="2"></textarea>
-      <button onclick="saveWorkout()">Save Workout</button>
-    </div>`;
-  addExercise();
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h2>${currentWorkout.name || 'Workout'}</h2>
+        <div class="timer">${mins}:${secs.toString().padStart(2,'0')}</div>
+      </div>
+      <p style="color:var(--muted);">${currentWorkout.date}</p>
+      <button class="btn btn-small" onclick="addExercise()">+ Add Exercise</button>
+      <button class="btn btn-small btn-danger" onclick="finishWorkout()">Finish Workout</button>
+    </div>
+    <div id="exercisesList"></div>`;
+  renderExercises();
+  if (!window.timerInt) window.timerInt = setInterval(render, 1000);
+}
+
+function startWorkout() {
+  const name = document.getElementById('workoutName').value.trim();
+  const date = document.getElementById('workoutDate').value;
+  currentWorkout = { id: nextId(), name, date, exercises: [], startTime: Date.now() };
+  workoutStart = Date.now();
+  render();
 }
 
 function addExercise() {
-  const div = document.createElement('div');
-  div.className = 'exercise';
-  div.innerHTML = `
-    <hr>
-    <input placeholder="Exercise name" class="ex-name">
-    <div class="sets"></div>
-    <button onclick="addSet(this)">+ Add Set</button>
-    <input placeholder="Notes" class="ex-notes">
-  `;
-  document.getElementById('exercises').appendChild(div);
-  addSet(div.querySelector('button'));
+  const catHtml = Object.keys(CATEGORIES).map(c => `<button onclick="selectCategory('${c}')">${c}</button>`).join('');
+  const modal = document.createElement('div');
+  modal.className = 'card';
+  modal.innerHTML = `
+    <h3>Add Exercise</h3>
+    <div class="category-tabs" id="catTabs">${catHtml}</div>
+    <div class="exercise-grid" id="exGrid"></div>
+    <input type="text" id="customEx" placeholder="Or type custom exercise" style="width:100%;padding:10px;background:#0f1419;color:var(--text);border:1px solid #2a3a4e;border-radius:8px;margin:12px 0;">
+    <button class="btn" onclick="confirmAddExercise()">Add</button>
+    <button class="btn" onclick="this.parentElement.remove()">Cancel</button>`;
+  document.getElementById('exercisesList').before(modal);
+  selectCategory('Chest');
 }
 
-function addSet(btn) {
-  const sets = btn.previousElementSibling;
-  const row = document.createElement('div');
-  row.className = 'set-row';
-  row.innerHTML = `
-    <input type="number" placeholder="Reps" class="reps" min="1">
-    <input type="number" placeholder="Weight" class="weight" step="0.5" min="0">
-    <select class="unit"><option>kg</option><option>lb</option></select>
-  `;
-  sets.appendChild(row);
+function selectCategory(cat) {
+  document.querySelectorAll('.category-tabs button').forEach(b => b.classList.toggle('active', b.textContent === cat));
+  const grid = document.getElementById('exGrid');
+  grid.innerHTML = CATEGORIES[cat].map(ex => `<div class="exercise-item" onclick="document.getElementById('customEx').value='${ex}'">${ex}</div>`).join('');
 }
 
-function saveWorkout() {
-  const date = document.getElementById('date').value;
-  const notes = document.getElementById('notes').value;
-  const exercises = [];
-  document.querySelectorAll('.exercise').forEach(ex => {
-    const name = ex.querySelector('.ex-name').value.trim();
-    if (!name) return;
-    const sets = [];
-    ex.querySelectorAll('.set-row').forEach(row => {
-      const reps = parseInt(row.querySelector('.reps').value);
-      const weight = parseFloat(row.querySelector('.weight').value);
-      const unit = row.querySelector('.unit').value;
-      if (reps > 0 && !isNaN(weight)) sets.push({reps, weight, unit});
-    });
-    if (sets.length) exercises.push({name, sets, notes: ex.querySelector('.ex-notes').value});
-  });
-  if (!exercises.length) return alert('Add at least one exercise with sets');
-  workouts.push({id: nextId(), date, exercises, notes});
+function confirmAddExercise() {
+  const name = document.getElementById('customEx').value.trim();
+  if (!name) return alert('Enter exercise name');
+  currentWorkout.exercises.push({ name, category: 'Custom', sets: [{ reps: '', weight: '', rpe: '', unit: 'kg' }] });
+  document.querySelector('.card:has(#customEx)')?.remove();
+  renderExercises();
+}
+
+function renderExercises() {
+  const list = document.getElementById('exercisesList');
+  if (!list) return;
+  list.innerHTML = currentWorkout.exercises.map((ex, ei) => `
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;">
+        <h3>${ex.name}</h3>
+        <button class="btn btn-small btn-danger" onclick="removeExercise(${ei})">×</button>
+      </div>
+      <div class="set-row" style="font-size:0.8rem;color:var(--muted);">
+        <span>#</span><span>Reps</span><span>Weight</span><span>RPE</span><span></span>
+      </div>
+      ${ex.sets.map((s, si) => `
+        <div class="set-row">
+          <span>${si+1}</span>
+          <input type="number" value="${s.reps}" onchange="updateSet(${ei},${si},'reps',this.value)" placeholder="Reps">
+          <input type="number" step="0.5" value="${s.weight}" onchange="updateSet(${ei},${si},'weight',this.value)" placeholder="Weight">
+          <input type="number" step="0.5" min="1" max="10" value="${s.rpe}" onchange="updateSet(${ei},${si},'rpe',this.value)" placeholder="RPE">
+          <select onchange="updateSet(${ei},${si},'unit',this.value)">
+            <option ${s.unit==='kg'?'selected':''}>kg</option>
+            <option ${s.unit==='lb'?'selected':''}>lb</option>
+          </select>
+        </div>
+      `).join('')}
+      <button class="btn btn-small" onclick="addSet(${ei})">+ Set</button>
+      <button class="btn btn-small" onclick="startRest()">Rest 90s</button>
+    </div>
+  `).join('');
+}
+
+function updateSet(ei, si, field, val) {
+  currentWorkout.exercises[ei].sets[si][field] = val;
+}
+
+function addSet(ei) {
+  const last = currentWorkout.exercises[ei].sets.at(-1) || { unit: 'kg' };
+  currentWorkout.exercises[ei].sets.push({ reps: '', weight: '', rpe: '', unit: last.unit });
+  renderExercises();
+}
+
+function removeExercise(ei) {
+  currentWorkout.exercises.splice(ei, 1);
+  renderExercises();
+}
+
+function startRest() {
+  restSeconds = 90;
+  const el = document.getElementById('restTimer');
+  el.style.display = 'block';
+  clearInterval(restInterval);
+  restInterval = setInterval(() => {
+    restSeconds--;
+    el.textContent = `Rest: ${restSeconds}s`;
+    if (restSeconds <= 0) {
+      clearInterval(restInterval);
+      el.style.display = 'none';
+      el.textContent = '';
+    }
+  }, 1000);
+  el.textContent = `Rest: ${restSeconds}s`;
+}
+
+function finishWorkout() {
+  if (!currentWorkout.exercises.length) return alert('Add at least one exercise');
+  const duration = Math.floor((Date.now() - workoutStart) / 1000);
+  currentWorkout.duration = duration;
+  currentWorkout.volume = calcVolume(currentWorkout);
+  workouts.push(currentWorkout);
   save();
+  currentWorkout = null;
+  workoutStart = null;
+  clearInterval(window.timerInt);
+  window.timerInt = null;
   alert('Workout saved!');
-  showList();
+  showTab('history');
 }
 
-function showList() {
-  let html = '<div class="card"><h2>Workouts</h2>';
-  if (!workouts.length) html += '<p>No workouts yet.</p>';
-  else workouts.slice().reverse().forEach(w => {
-    html += `<div class="workout-item">
-      <strong>#${w.id} - ${w.date}</strong> (${w.exercises.length} exercises)<br>
-      <small>${w.notes || ''}</small>
-      <button onclick="showDetail(${w.id})">View</button>
-    </div>`;
+function calcVolume(w) {
+  let total = 0;
+  w.exercises.forEach(ex => {
+    ex.sets.forEach(s => {
+      const r = parseFloat(s.reps) || 0;
+      const wt = parseFloat(s.weight) || 0;
+      total += r * wt;
+    });
   });
-  html += '</div>';
-  document.getElementById('content').innerHTML = html;
+  return Math.round(total);
 }
 
-function showDetail(id) {
+function renderHistory(app) {
+  if (!workouts.length) {
+    app.innerHTML = '<div class="card"><p>No workouts yet. Start logging!</p></div>';
+    return;
+  }
+  app.innerHTML = '<div class="card"><h2>Workout History</h2>' +
+    workouts.slice().reverse().map(w => `
+      <div class="workout-item" onclick="viewWorkout(${w.id})">
+        <strong>${w.name || 'Workout'} #${w.id}</strong> — ${w.date}<br>
+        <small style="color:var(--muted);">${w.exercises.length} exercises · ${Math.floor((w.duration||0)/60)} min · Volume: ${w.volume || 0} kg·reps</small>
+      </div>
+    `).join('') + '</div>';
+}
+
+function viewWorkout(id) {
   const w = workouts.find(x => x.id === id);
   if (!w) return;
-  let html = `<div class="card"><h2>Workout #${w.id}</h2><p>Date: ${w.date}</p><p>${w.notes || ''}</p>`;
-  w.exercises.forEach((ex, i) => {
-    html += `<h3>${i+1}. ${ex.name}</h3>`;
-    if (ex.notes) html += `<p><em>${ex.notes}</em></p>`;
-    ex.sets.forEach((s, j) => {
-      html += `<div>Set ${j+1}: ${s.reps} reps @ ${s.weight} ${s.unit}</div>`;
-    });
-  });
-  html += '<button onclick="showList()">Back</button></div>';
-  document.getElementById('content').innerHTML = html;
+  const app = document.getElementById('app');
+  app.innerHTML = `
+    <div class="card">
+      <button class="btn btn-small" onclick="showTab('history')">← Back</button>
+      <h2>${w.name || 'Workout'} #${w.id}</h2>
+      <p>${w.date} · ${Math.floor((w.duration||0)/60)} min · Volume: ${w.volume || 0}</p>
+    </div>
+    ${w.exercises.map(ex => `
+      <div class="card">
+        <h3>${ex.name}</h3>
+        ${ex.sets.map((s,i) => `<div>${i+1}. ${s.reps || '-'} reps @ ${s.weight || '-'} ${s.unit} ${s.rpe ? '(RPE '+s.rpe+')' : ''}</div>`).join('')}
+      </div>
+    `).join('')}`;
 }
-showList();
+
+function renderStats(app) {
+  if (!workouts.length) {
+    app.innerHTML = '<div class="card"><p>Log some workouts to see stats.</p></div>';
+    return;
+  }
+  const totalWorkouts = workouts.length;
+  const totalVolume = workouts.reduce((s, w) => s + (w.volume || 0), 0);
+  const avgDuration = Math.round(workouts.reduce((s, w) => s + (w.duration || 0), 0) / workouts.length / 60);
+  const byCategory = {};
+  workouts.forEach(w => w.exercises.forEach(ex => {
+    const cat = Object.keys(CATEGORIES).find(c => CATEGORIES[c].includes(ex.name)) || 'Other';
+    byCategory[cat] = (byCategory[cat] || 0) + ex.sets.length;
+  }));
+  app.innerHTML = `
+    <div class="card">
+      <h2>Stats</h2>
+      <div class="stats-grid">
+        <div class="stat"><div class="value">${totalWorkouts}</div><div>Workouts</div></div>
+        <div class="stat"><div class="value">${totalVolume.toLocaleString()}</div><div>Total Volume</div></div>
+        <div class="stat"><div class="value">${avgDuration}</div><div>Avg Min</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Sets by Muscle Group</h3>
+      ${Object.entries(byCategory).sort((a,b)=>b[1]-a[1]).map(([k,v]) => `<div>${k}: ${v} sets</div>`).join('')}
+    </div>`;
+}
+
+// Init
+showTab('log');
 </script>
 </body>
 </html>
