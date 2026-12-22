@@ -107,6 +107,12 @@ body { margin:0; font-family:system-ui; background:var(--bg); color:var(--text);
 .set-row { display:grid; grid-template-columns:40px 1fr 1fr 1fr 80px; gap:8px; margin:6px 0; }
 .set-row input, .set-row select { background:#0f1419; color:var(--text); border:1px solid #2a3a4e; padding:8px; border-radius:6px; }
 .timer { font-size:1.4rem; font-weight:bold; color:var(--accent); }
+@keyframes flash {
+  0% { background:#00d4aa; color:#0f1419; transform:scale(1.02); }
+  50% { background:#00d4aa; }
+  100% { background:var(--card); color:var(--text); transform:scale(1); }
+}
+.flash { animation: flash 0.8s ease; }
 </style>
 </head>
 <body>
@@ -132,6 +138,7 @@ const CATEGORIES = {
 let workouts = [];
 let current = null;
 let startTime = null;
+let lastAddedIndex = -1;
 
 async function load() {
   const res = await fetch('/api/workouts');
@@ -192,6 +199,7 @@ function confirmEx() {
   const name = document.getElementById('custom').value.trim();
   if(!name) return;
   current.exercises.push({name, sets:[{reps:'',weight:'',rpe:'',unit:'kg'}]});
+  lastAddedIndex = current.exercises.length - 1;
   document.querySelector('.card:has(#custom)')?.remove();
   renderEx();
 }
@@ -199,7 +207,7 @@ function renderEx() {
   const el = document.getElementById('exlist');
   if(!el) return;
   el.innerHTML = current.exercises.map((ex,ei)=>`
-    <div class="card"><h3>${ex.name} <button onclick="current.exercises.splice(${ei},1);renderEx()" style="float:right;background:#ef4444;color:white;border:none;border-radius:4px;padding:2px 8px;">×</button></h3>
+    <div class="card${ei===lastAddedIndex?' flash':''}" id="ex-${ei}"><h3>${ex.name} <button onclick="current.exercises.splice(${ei},1);renderEx()" style="float:right;background:#ef4444;color:white;border:none;border-radius:4px;padding:2px 8px;">×</button></h3>
     ${ex.sets.map((s,si)=>`
       <div class="set-row">
         <span>${si+1}</span>
@@ -210,6 +218,9 @@ function renderEx() {
       </div>`).join('')}
     <button class="btn" onclick="current.exercises[${ei}].sets.push({reps:'',weight:'',rpe:'',unit:'kg'});renderEx()">+ Set</button>
     </div>`).join('');
+  if(lastAddedIndex >= 0) {
+    setTimeout(() => { lastAddedIndex = -1; }, 900);
+  }
 }
 async function finishW() {
   if(!current.exercises.length) return alert('Add exercises');
