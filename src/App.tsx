@@ -266,7 +266,7 @@ function App() {
                   <div className="score-actions">
                     <button className="score-start" onClick={() => { if (setStartedAt) { const elapsed=Math.max(1,Math.floor((Date.now()-setStartedAt)/1000)); setSetStartedAt(null); addSet(elapsed); setSetElapsed(0); setLapCount(0); } else { setSetStartedAt(Date.now()); } }}>{setStartedAt ? "✓ Finish & save set" : "▶ Start set " + (exerciseSetCount+1)}</button>
                     {selectedExercise.kind === "cardio" && <button className="score-secondary" onClick={() => setLapCount(v=>v+1)}>＋ Record lap</button>}
-                    {selectedExercise.kind === "reps" && <button className="score-secondary" onClick={addSet}>＋ Log set</button>}
+                    {selectedExercise.kind === "reps" && <button className="score-secondary" onClick={() => addSet()}>＋ Log set</button>}
                     {selectedExercise.kind === "time" && <button className="score-secondary" onClick={() => setSetElapsed(v=>v+15)}>＋ 15 sec</button>}
                   </div>
                   {selectedExercise.kind === "cardio" && <div className="score-input-grid">
