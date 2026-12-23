@@ -1,0 +1,243 @@
+import { useEffect, useMemo, useState } from "react";
+
+type Tab = "home" | "train" | "progress";
+type Category = "Cardio" | "Upper body" | "Lower body" | "Core" | "Mobility";
+type Exercise = { name: string; category: Category; icon: string; kind: "reps" | "time" | "cardio" };
+type SetEntry = { id: string; exercise: string; reps: number; weight: number; seconds: number; loggedAt: number };
+type Workout = { id: string; startedAt: number; endedAt: number; sets: SetEntry[] };
+type ActiveWorkout = { id: string; startedAt: number; sets: SetEntry[]; selectedExercise: string | null };
+type Store = { active: ActiveWorkout | null; workouts: Workout[] };
+
+const KEY = "gym-coach-react-v1";
+const categories: Category[] = ["Cardio", "Upper body", "Lower body", "Core", "Mobility"];
+const exercises: Exercise[] = [
+  { name: "Treadmill", category: "Cardio", icon: "↗", kind: "cardio" },
+  { name: "Stationary bike", category: "Cardio", icon: "◉", kind: "cardio" },
+  { name: "Rowing machine", category: "Cardio", icon: "⌁", kind: "cardio" },
+  { name: "Elliptical", category: "Cardio", icon: "⟳", kind: "cardio" },
+  { name: "Stair climber", category: "Cardio", icon: "▥", kind: "cardio" },
+  { name: "Bench press", category: "Upper body", icon: "▰", kind: "reps" },
+  { name: "Overhead press", category: "Upper body", icon: "↑", kind: "reps" },
+  { name: "Barbell row", category: "Upper body", icon: "↔", kind: "reps" },
+  { name: "Dumbbell curl", category: "Upper body", icon: "⌁", kind: "reps" },
+  { name: "Chest press", category: "Upper body", icon: "▰", kind: "reps" },
+  { name: "Lat pulldown", category: "Upper body", icon: "↓", kind: "reps" },
+  { name: "Cable fly", category: "Upper body", icon: "⌁", kind: "reps" },
+  { name: "Triceps pushdown", category: "Upper body", icon: "↘", kind: "reps" },
+  { name: "Pull-up", category: "Upper body", icon: "⌃", kind: "reps" },
+  { name: "Push-up", category: "Upper body", icon: "⌄", kind: "reps" },
+  { name: "Squat", category: "Lower body", icon: "▤", kind: "reps" },
+  { name: "Deadlift", category: "Lower body", icon: "↕", kind: "reps" },
+  { name: "Leg press", category: "Lower body", icon: "▰", kind: "reps" },
+  { name: "Leg curl", category: "Lower body", icon: "⌁", kind: "reps" },
+  { name: "Leg extension", category: "Lower body", icon: "⌁", kind: "reps" },
+  { name: "Lunge", category: "Lower body", icon: "↗", kind: "reps" },
+  { name: "Plank", category: "Core", icon: "━", kind: "time" },
+  { name: "Yoga", category: "Mobility", icon: "✳", kind: "time" },
+  { name: "Stretching", category: "Mobility", icon: "⌁", kind: "time" }
+];
+const emptyStore: Store = { active: null, workouts: [] };
+
+function readStore(): Store {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return emptyStore;
+    const parsed = JSON.parse(raw) as Store;
+    return { active: parsed.active ?? null, workouts: Array.isArray(parsed.workouts) ? parsed.workouts : [] };
+  } catch { return emptyStore; }
+}
+function duration(ms: number) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), s = total % 60;
+  return h ? h + ":" + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0") : m + ":" + String(s).padStart(2, "0");
+}
+function dateLabel(value: number) {
+  return new Date(value).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" });
+}
+function shortDate(value: number) {
+  return new Date(value).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+}
+function weekStart() {
+  const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - 6); return d.getTime();
+}
+function App() {
+  const [store, setStore] = useState<Store>(readStore);
+  const [tab, setTab] = useState<Tab>("home");
+  const [category, setCategory] = useState<Category>("Cardio");
+  const [selected, setSelected] = useState<string | null>(null);
+  const [reps, setReps] = useState(10);
+  const [weight, setWeight] = useState(0);
+  const [seconds, setSeconds] = useState(30);
+  const [now, setNow] = useState(Date.now());
+  const [name, setName] = useState(() => localStorage.getItem("gym-coach-name") || "");
+  const [nameEditing, setNameEditing] = useState(false);
+  const [nameDraft, setNameDraft] = useState(name);
+  const [showAllHistory, setShowAllHistory] = useState(false);
+
+  useEffect(() => { localStorage.setItem(KEY, JSON.stringify(store)); }, [store]);
+  useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
+
+  const active = store.active;
+  const selectedExercise = exercises.find(e => e.name === selected) ?? null;
+  const weekWorkouts = store.workouts.filter(w => w.endedAt >= weekStart());
+  const weekSets = weekWorkouts.reduce((n, w) => n + w.sets.length, 0);
+  const weekMinutes = Math.round(weekWorkouts.reduce((n, w) => n + w.endedAt - w.startedAt, 0) / 60000);
+  const weekCalories = Math.round(weekWorkouts.reduce((n, w) => n + w.sets.reduce((a, s) => a + Math.max(1, s.seconds) * 0.12, 0), 0));
+  const streak = useMemo(() => {
+    let count = 0;
+    for (let i = 0; i < 30; i++) {
+      const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - i);
+      const start = d.getTime(), end = start + 86400000;
+      if (store.workouts.some(w => w.startedAt >= start && w.startedAt < end)) count++;
+      else if (i > 0) break;
+    }
+    return count;
+  }, [store.workouts]);
+  const lastWorkout = store.workouts[0] ?? null;
+  const lastExerciseCount = (exercise: string) => store.workouts.reduce((n, w) => n + w.sets.filter(s => s.exercise === exercise).length, 0);
+  const recentWorkouts = showAllHistory ? store.workouts : store.workouts.slice(0, 4);
+
+  const startWorkout = () => {
+    const fresh: ActiveWorkout = { id: String(Date.now()), startedAt: Date.now(), sets: [], selectedExercise: null };
+    setStore(s => ({ ...s, active: fresh }));
+    setTab("train");
+  };
+  const chooseExercise = (exercise: Exercise) => {
+    setSelected(exercise.name);
+    setReps(10); setWeight(0); setSeconds(exercise.kind === "cardio" ? 600 : 30);
+    setStore(s => s.active ? ({ ...s, active: { ...s.active, selectedExercise: exercise.name } }) : s);
+  };
+  const addSet = () => {
+    if (!active || !selectedExercise) return;
+    const entry: SetEntry = {
+      id: String(Date.now()) + "-" + Math.random().toString(36).slice(2, 7),
+      exercise: selectedExercise.name,
+      reps: selectedExercise.kind === "reps" ? reps : 0,
+      weight: selectedExercise.kind === "reps" ? weight : 0,
+      seconds: selectedExercise.kind === "reps" ? 0 : seconds,
+      loggedAt: Date.now()
+    };
+    setStore(s => s.active ? ({ ...s, active: { ...s.active, sets: [...s.active.sets, entry] } }) : s);
+  };
+  const finishWorkout = () => {
+    if (!active) return;
+    const completed: Workout = { id: active.id, startedAt: active.startedAt, endedAt: Date.now(), sets: active.sets };
+    setStore(s => ({ active: null, workouts: [completed, ...s.workouts] }));
+    setSelected(null); setTab("home");
+  };
+  const cancelWorkout = () => {
+    if (!active) return;
+    if (window.confirm("Discard this workout session? Its sets will not be saved to history.")) {
+      setStore(s => ({ ...s, active: null })); setSelected(null); setTab("home");
+    }
+  };
+  const saveName = () => {
+    const clean = nameDraft.trim();
+    setName(clean); localStorage.setItem("gym-coach-name", clean); setNameEditing(false);
+  };
+
+  return (
+    <div className="app-shell">
+      <header className="topbar">
+        <a className="brand" href="#" onClick={e => { e.preventDefault(); setTab("home"); }}>
+          <span className="brand-mark"><span></span><span></span><span></span></span>
+          <span>gym<span className="brand-light">coach</span></span>
+        </a>
+        <div className="topbar-right">
+          {active && <span className="session-pill"><i></i> SESSION LIVE</span>}
+          <button className="avatar" aria-label="Profile" onClick={() => { setNameDraft(name); setNameEditing(true); }}>{name ? name.slice(0, 1).toUpperCase() : "G"}</button>
+        </div>
+      </header>
+
+      <main className="main-content">
+        {tab === "home" && (
+          <section className="screen">
+            <div className="welcome-row">
+              <div><p className="eyebrow">{active ? "GOOD TO SEE YOU AGAIN" : "YOUR TRAINING SPACE"}</p>
+                <h1>{name ? "Welcome back, " + name : "Welcome to your gym."}</h1>
+                <p className="subhead">Small steps. Strong habits. One session at a time.</p>
+              </div>
+              <div className="welcome-symbol">✳</div>
+            </div>
+
+            {nameEditing && <div className="name-editor"><input value={nameDraft} onChange={e => setNameDraft(e.target.value)} placeholder="Your name" /><button className="btn btn-primary" onClick={saveName}>Save name</button><button className="btn btn-quiet" onClick={() => setNameEditing(false)}>Cancel</button></div>}
+
+            <div className="hero-card">
+              <div className="hero-copy">
+                <span className="hero-tag">{active ? "WORKOUT IN PROGRESS" : "READY WHEN YOU ARE"}</span>
+                <h2>{active ? "Pick up where you left off." : "Make today count."}</h2>
+                <p>{active ? "Your session is saved automatically. Keep building your momentum." : "Choose an exercise, log your sets and let your progress add up."}</p>
+                <button className="btn btn-primary hero-button" onClick={active ? () => setTab("train") : startWorkout}>{active ? "Continue workout" : "Start a workout"} <span>↗</span></button>
+              </div>
+              <div className="hero-art" aria-hidden="true"><div className="art-orbit orbit-one"></div><div className="art-orbit orbit-two"></div><div className="art-core">✳</div><div className="art-dot dot-one"></div><div className="art-dot dot-two"></div></div>
+              {active && <div className="hero-live-time"><span>SESSION TIME</span><strong>{duration(now - active.startedAt)}</strong></div>}
+            </div>
+
+            <div className="section-heading"><div><p className="eyebrow">THE LAST 7 DAYS</p><h2>Your activity</h2></div><span className="section-note">A little progress, every day</span></div>
+            <div className="stats-grid">
+              <div className="stat-card"><span className="stat-icon mint">▣</span><span className="stat-label">Workouts</span><strong>{weekWorkouts.length}</strong><small>{weekSets} sets logged</small></div>
+              <div className="stat-card"><span className="stat-icon violet">◷</span><span className="stat-label">Time trained</span><strong>{weekMinutes}<em>m</em></strong><small>Total session time</small></div>
+              <div className="stat-card"><span className="stat-icon orange">✦</span><span className="stat-label">Active streak</span><strong>{streak}<em> days</em></strong><small>Keep your rhythm</small></div>
+              <div className="stat-card"><span className="stat-icon blue">⌁</span><span className="stat-label">Est. activity</span><strong>{weekCalories}</strong><small>Activity points</small></div>
+            </div>
+
+            <div className="section-heading"><div><p className="eyebrow">FIND YOUR NEXT MOVE</p><h2>Explore exercises</h2></div><button className="text-button" onClick={() => setTab("train")}>View all <span>→</span></button></div>
+            <div className="category-tabs">{categories.map(c => <button key={c} className={category === c ? "category-tab active" : "category-tab"} onClick={() => setCategory(c)}>{c}</button>)}</div>
+            <div className="exercise-grid">{exercises.filter(e => e.category === category).slice(0, 4).map(e => <button key={e.name} className="exercise-card" onClick={() => { if (!active) startWorkout(); chooseExercise(e); setTab("train"); }}><span className="exercise-icon">{e.icon}</span><span className="exercise-name">{e.name}</span><span className="exercise-meta">{lastExerciseCount(e.name)} sets logged</span><span className="exercise-arrow">↗</span></button>)}</div>
+
+            <div className="section-heading history-heading"><div><p className="eyebrow">KEEP THE RECORD</p><h2>Recent workouts</h2></div><button className="text-button" onClick={() => setTab("progress")}>See history <span>→</span></button></div>
+            {lastWorkout ? <div className="recent-card"><div className="recent-icon">✳</div><div className="recent-info"><strong>Workout session</strong><span>{dateLabel(lastWorkout.startedAt)} · {lastWorkout.sets.length} sets</span></div><strong className="recent-time">{duration(lastWorkout.endedAt - lastWorkout.startedAt)}</strong></div> : <div className="empty-card"><span>◷</span><strong>Your first session starts here.</strong><p>Completed workouts will appear here.</p></div>}
+          </section>
+        )}
+
+        {tab === "train" && (
+          <section className="screen">
+            <div className="page-title"><p className="eyebrow">TRAINING SESSION</p><h1>{active ? "Build your session." : "Ready to move?"}</h1><p className="subhead">Choose an exercise and record what you do.</p></div>
+            {!active ? <div className="empty-card start-empty"><span>✳</span><strong>No active workout</strong><p>Start a session to begin logging exercises.</p><button className="btn btn-primary" onClick={startWorkout}>Start workout <span>↗</span></button></div> : (
+              <>
+                <div className="session-banner"><div><span className="session-label"><i></i> ACTIVE SESSION</span><strong>{duration(now - active.startedAt)}</strong><small>Started {new Date(active.startedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</small></div><div className="session-count"><strong>{active.sets.length}</strong><span>SETS LOGGED</span></div></div>
+                {selectedExercise ? (
+                  <div className="workout-panel">
+                    <button className="back-link" onClick={() => { setSelected(null); setStore(s => s.active ? ({ ...s, active: { ...s.active, selectedExercise: null } }) : s); }}>← All exercises</button>
+                    <div className="exercise-focus"><span className="focus-icon">{selectedExercise.icon}</span><div><p className="eyebrow">{selectedExercise.category.toUpperCase()}</p><h2>{selectedExercise.name}</h2></div></div>
+                    <div className="entry-fields">
+                      {selectedExercise.kind === "reps" ? <><label>Reps per set<input type="number" min="1" max="500" value={reps} onChange={e => setReps(Math.max(1, Number(e.target.value)))} /></label><label>Weight (kg)<input type="number" min="0" step="0.5" value={weight} onChange={e => setWeight(Math.max(0, Number(e.target.value)))} /></label></> : <label>{selectedExercise.kind === "cardio" ? "Duration (minutes)" : "Hold time (seconds)"}<input type="number" min="1" value={selectedExercise.kind === "cardio" ? Math.round(seconds / 60) : seconds} onChange={e => setSeconds(Math.max(1, Number(e.target.value)) * (selectedExercise.kind === "cardio" ? 60 : 1))} /></label>}
+                    </div>
+                    <button className="btn btn-primary log-button" onClick={addSet}>＋ Log set</button>
+                    {active.sets.filter(s => s.exercise === selectedExercise.name).length > 0 && <div className="logged-list"><p className="eyebrow">THIS EXERCISE</p>{active.sets.filter(s => s.exercise === selectedExercise.name).map((s, i) => <div className="logged-row" key={s.id}><span>Set {i + 1}</span><strong>{s.reps ? s.reps + " reps" + (s.weight ? " · " + s.weight + " kg" : "") : duration(s.seconds * 1000)}</strong></div>)}</div>}
+                  </div>
+                ) : (
+                  <>
+                    <div className="section-heading"><div><p className="eyebrow">EXERCISE LIBRARY</p><h2>Choose an exercise</h2></div></div>
+                    <div className="category-tabs">{categories.map(c => <button key={c} className={category === c ? "category-tab active" : "category-tab"} onClick={() => setCategory(c)}>{c}</button>)}</div>
+                    <div className="exercise-grid train-grid">{exercises.filter(e => e.category === category).map(e => <button key={e.name} className="exercise-card" onClick={() => chooseExercise(e)}><span className="exercise-icon">{e.icon}</span><span className="exercise-name">{e.name}</span><span className="exercise-meta">{lastExerciseCount(e.name)} sets logged</span><span className="exercise-arrow">＋</span></button>)}</div>
+                    {active.sets.length > 0 && <div className="workout-panel"><p className="eyebrow">SESSION SUMMARY</p><h2>{active.sets.length} sets recorded</h2>{active.sets.slice(-5).reverse().map(s => <div className="logged-row" key={s.id}><span>{s.exercise}</span><strong>{s.reps ? s.reps + " reps" : duration(s.seconds * 1000)}</strong></div>)}</div>}
+                    <div className="session-actions"><button className="btn btn-primary" onClick={finishWorkout}>Finish workout</button><button className="btn btn-quiet" onClick={cancelWorkout}>Discard session</button></div>
+                  </>
+                )}
+                {selectedExercise && <div className="session-actions"><button className="btn btn-primary" onClick={() => { setSelected(null); setStore(s => s.active ? ({ ...s, active: { ...s.active, selectedExercise: null } }) : s); }}>Choose next exercise</button><button className="btn btn-quiet" onClick={finishWorkout}>Finish workout</button></div>}
+              </>
+            )}
+          </section>
+        )}
+
+        {tab === "progress" && (
+          <section className="screen">
+            <div className="page-title"><p className="eyebrow">YOUR JOURNEY</p><h1>Progress, not perfection.</h1><p className="subhead">Every completed session is part of the story.</p></div>
+            <div className="progress-overview"><div><span>ALL-TIME WORKOUTS</span><strong>{store.workouts.length}</strong></div><div><span>TOTAL SETS</span><strong>{store.workouts.reduce((n, w) => n + w.sets.length, 0)}</strong></div><div><span>THIS WEEK</span><strong>{weekWorkouts.length}</strong></div></div>
+            <div className="section-heading"><div><p className="eyebrow">SESSION LOG</p><h2>Workout history</h2></div><span className="section-note">{store.workouts.length} total</span></div>
+            {recentWorkouts.length ? <div className="history-list">{recentWorkouts.map(w => <article className="history-card" key={w.id}><div className="history-top"><div className="recent-icon">✳</div><div className="recent-info"><strong>Workout session</strong><span>{dateLabel(w.startedAt)}</span></div><strong className="recent-time">{duration(w.endedAt - w.startedAt)}</strong></div><div className="history-bottom"><span>{w.sets.length} sets completed</span><span>{new Set(w.sets.map(s => s.exercise)).size} exercises</span></div><div className="history-exercises">{Array.from(new Set(w.sets.map(s => s.exercise))).slice(0, 5).join(" · ") || "No sets recorded"}</div></article>)}</div> : <div className="empty-card"><span>◷</span><strong>No workouts yet</strong><p>Your session history will show up here after your first workout.</p><button className="btn btn-primary" onClick={startWorkout}>Start first workout</button></div>}
+            {store.workouts.length > 4 && <button className="btn btn-outline load-more" onClick={() => setShowAllHistory(v => !v)}>{showAllHistory ? "Show less" : "Show all workouts"}</button>}
+          </section>
+        )}
+      </main>
+
+      <nav className="bottom-nav" aria-label="Main navigation">
+        <button className={tab === "home" ? "nav-item active" : "nav-item"} onClick={() => setTab("home")}><span>⌂</span><small>Home</small></button>
+        <button className={tab === "train" ? "nav-item active" : "nav-item"} onClick={() => setTab("train")}><span>✳</span><small>Train</small></button>
+        <button className={tab === "progress" ? "nav-item active" : "nav-item"} onClick={() => setTab("progress")}><span>▥</span><small>Progress</small></button>
+      </nav>
+    </div>
+  );
+}
+export default App;

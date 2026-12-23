@@ -1,29 +1,24 @@
-# Gym Tracker (React + Vite)
+# Gym Coach
 
-Modern gym workout tracker built with React.
+A responsive React + TypeScript workout tracker rebuilt from the supplied Gym Coach app.
 
-## Features
-- Muscle group categories with predefined exercises
-- Custom exercises
-- Sets, reps, weight (kg/lb), optional RPE
-- Live workout timer
-- Automatic volume calculation
-- History and basic stats
-- Data saved in browser localStorage
+## Included
+- Dashboard with active-session status and weekly activity summary
+- Exercise explorer with Cardio, Upper body, Lower body, Core and Mobility categories
+- Guided workout session flow with exercise selection, set logging, reps and weight
+- Workout history and progress summaries
+- Persistent data in browser localStorage, including an in-progress workout
+- Responsive mobile-first layout with Home, Train and Progress navigation
 
-## Local development
+## Development
 ```bash
 npm install
 npm run dev
 ```
 
-## Deploy to Cloudflare Pages / Workers
+## Production build
 ```bash
-npm install
 npm run build
-npx wrangler pages deploy dist --project-name producto
 ```
 
-Or connect the GitHub repo to Cloudflare Pages and set:
-- Build command: `npm run build`
-- Output directory: `dist`
+The production build is written to `dist/`. The project is configured for Cloudflare Pages/Workers Static Assets.

@@ -1,6 +1,3 @@
-name = "producto"
+name = "gym-coach"
 compatibility_date = "2026-12-23"
-
-[assets]
-directory = "."
-not_found_handling = "single-page-application"
+pages_build_output_dir = "./dist"
