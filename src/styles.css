@@ -1,0 +1,99 @@
+:root {
+  --bg: #0f1419;
+  --card: #1a2332;
+  --accent: #00d4aa;
+  --text: #e7ecf3;
+  --muted: #8b9bb4;
+  --blue: #3b82f6;
+  --red: #ef4444;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+.header {
+  background: var(--card);
+  padding: 16px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #2a3a4e;
+}
+.header h1 { margin: 0; font-size: 1.5rem; }
+.nav button, .btn {
+  background: var(--blue);
+  color: white;
+  border: none;
+  padding: 10px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  margin: 0 4px;
+  font-size: 0.95rem;
+}
+.nav button.active { background: var(--accent); color: #0f1419; font-weight: 600; }
+.container { max-width: 960px; margin: 0 auto; padding: 20px; }
+.card {
+  background: var(--card);
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 16px;
+}
+.category-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.category-tabs button {
+  background: #2a3a4e;
+  color: var(--text);
+  border: none;
+  padding: 8px 14px;
+  border-radius: 20px;
+  cursor: pointer;
+}
+.category-tabs button.active { background: var(--accent); color: #0f1419; }
+.exercise-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.exercise-item {
+  background: #243044;
+  padding: 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: center;
+  transition: background 0.15s;
+}
+.exercise-item:hover { background: #2d3f58; }
+.set-row {
+  display: grid;
+  grid-template-columns: 40px 1fr 1fr 1fr 90px 40px;
+  gap: 8px;
+  margin: 8px 0;
+  align-items: center;
+}
+.set-row input, .set-row select {
+  background: #0f1419;
+  color: var(--text);
+  border: 1px solid #2a3a4e;
+  padding: 8px;
+  border-radius: 6px;
+  width: 100%;
+}
+.timer { font-size: 1.5rem; font-weight: bold; color: var(--accent); }
+input[type="text"], input[type="date"] {
+  width: 100%;
+  padding: 12px;
+  background: #0f1419;
+  color: var(--text);
+  border: 1px solid #2a3a4e;
+  border-radius: 8px;
+  margin: 8px 0;
+  font-size: 1rem;
+}
+.btn-danger { background: var(--red) !important; }
+.btn-small { padding: 6px 10px; font-size: 0.85rem; }
+.muted { color: var(--muted); font-size: 0.9rem; }
+.workout-item { padding: 12px 0; border-bottom: 1px solid #2a3a4e; cursor: pointer; }
+.workout-item:hover { background: #243044; }

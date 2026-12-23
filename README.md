@@ -1,38 +1,29 @@
-# Gym Tracker — Golang on Cloudflare Workers
+# Gym Tracker (React + Vite)
 
-This project runs the Gym Tracker as a **Go HTTP server on Cloudflare Workers** using [workers-go](https://github.com/syumai/workers-go).
+Modern gym workout tracker built with React.
 
 ## Features
-- Full Go backend (`net/http` handlers)
-- Exercise categories + predefined exercises
-- Sets, reps, weight, RPE
-- History & basic stats
-- In-memory storage (resets on cold start — add KV for persistence)
+- Muscle group categories with predefined exercises
+- Custom exercises
+- Sets, reps, weight (kg/lb), optional RPE
+- Live workout timer
+- Automatic volume calculation
+- History and basic stats
+- Data saved in browser localStorage
 
-## Deploy to Cloudflare
-
-### Prerequisites
-- Node.js + npm
-- Go 1.21+
-- Cloudflare account
-
-### Steps
+## Local development
 ```bash
-git clone https://github.com/beinginnovator-dev/Producto.git
-cd Producto
 npm install
-npx wrangler login
-npx wrangler deploy
+npm run dev
 ```
 
-You will get a URL like `https://gym-tracker.<your-subdomain>.workers.dev`
-
-### Local development
+## Deploy to Cloudflare Pages / Workers
 ```bash
-npx wrangler dev
+npm install
+npm run build
+npx wrangler pages deploy dist --project-name producto
 ```
 
-## Notes
-- Data is currently **in-memory** (lost when the Worker isolates).  
-  For permanent storage, bind a KV namespace and update the handlers.
-- The same Go code can also be run locally with a small change (remove the `//go:build js && wasm` line and use `http.ListenAndServe`).
+Or connect the GitHub repo to Cloudflare Pages and set:
+- Build command: `npm run build`
+- Output directory: `dist`
