@@ -95,7 +95,37 @@ function App() {
   }, [store.workouts]);
   const lastWorkout = store.workouts[0] ?? null;
   const lastExerciseCount = (exercise: string) => store.workouts.reduce((n, w) => n + w.sets.filter(s => s.exercise === exercise).length, 0);
+
   const recentWorkouts = showAllHistory ? store.workouts : store.workouts.slice(0, 4);
+  const totalSets = store.workouts.reduce((n, w) => n + w.sets.length, 0);
+  const allTimeMinutes = Math.round(store.workouts.reduce((n, w) => n + Math.max(0, w.endedAt - w.startedAt), 0) / 60000);
+  const weekCalories = Math.round(weekWorkouts.reduce((n, w) => n + Math.max(0, w.endedAt - w.startedAt) / 60000 * 5, 0));
+  const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+  const todayWorkouts = store.workouts.filter(w => w.startedAt >= todayStart.getTime());
+  const todayMinutes = Math.round(todayWorkouts.reduce((n, w) => n + w.endedAt - w.startedAt, 0) / 60000);
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (6 - i));
+    const start = d.getTime(), end = start + 86400000;
+    const sessions = store.workouts.filter(w => w.startedAt >= start && w.startedAt < end);
+    return { label: d.toLocaleDateString(undefined, { weekday: "short" }), count: sessions.length,
+      minutes: Math.round(sessions.reduce((n, w) => n + w.endedAt - w.startedAt, 0) / 60000) };
+  });
+  const maxDayMinutes = Math.max(1, ...days.map(d => d.minutes));
+  const exerciseCounts = store.workouts.flatMap(w => w.sets).reduce<Record<string, number>>((acc, s) => {
+    acc[s.exercise] = (acc[s.exercise] || 0) + 1; return acc;
+  }, {});
+  const favouriteExercises = Object.entries(exerciseCounts).sort((a, b) => b[1] - a[1]).slice(0, 4);
+  const categoryCounts = categories.map(c => ({ name: c, count: store.workouts.flatMap(w => w.sets).filter(s => exercises.find(e => e.name === s.exercise)?.category === c).length }))
+    .filter(c => c.count > 0).sort((a, b) => b.count - a.count);
+  const bestStreak = (() => {
+    const dates = new Set(store.workouts.map(w => { const d = new Date(w.startedAt); d.setHours(0,0,0,0); return d.getTime(); }));
+    if (!dates.size) return 0;
+    const sorted = [...dates].sort((a,b) => a-b); let best = 1, run = 1;
+    for (let i=1;i<sorted.length;i++) { run = sorted[i] - sorted[i-1] === 86400000 ? run + 1 : 1; best = Math.max(best, run); }
+    return best;
+  })();
+  const allTimeHours = Math.floor(allTimeMinutes / 60);
+
 
   const startWorkout = () => {
     const fresh: ActiveWorkout = { id: String(Date.now()), startedAt: Date.now(), sets: [], selectedExercise: null };
@@ -151,42 +181,41 @@ function App() {
 
       <main className="main-content">
         {tab === "home" && (
-          <section className="screen">
-            <div className="welcome-row">
-              <div><p className="eyebrow">{active ? "GOOD TO SEE YOU AGAIN" : "YOUR TRAINING SPACE"}</p>
-                <h1>{name ? "Welcome back, " + name : "Welcome to your gym."}</h1>
-                <p className="subhead">Small steps. Strong habits. One session at a time.</p>
-              </div>
-              <div className="welcome-symbol">✳</div>
+          <section className="screen dashboard">
+            <div className="dash-greeting">
+              <div><p className="eyebrow">YOUR FITNESS OVERVIEW</p><h1>{name ? "Hey, " + name + "!" : "Your fitness dashboard"}</h1><p className="subhead">{active ? "Your session is in progress. Keep your momentum going." : "Every session counts. Here's how you're doing."}</p></div>
+              <button className="dash-profile" onClick={() => { setNameDraft(name); setNameEditing(true); }} aria-label="Edit profile">{name ? name.slice(0,1).toUpperCase() : "G"}</button>
             </div>
-
             {nameEditing && <div className="name-editor"><input value={nameDraft} onChange={e => setNameDraft(e.target.value)} placeholder="Your name" /><button className="btn btn-primary" onClick={saveName}>Save name</button><button className="btn btn-quiet" onClick={() => setNameEditing(false)}>Cancel</button></div>}
-
-            <div className="hero-card">
-              <div className="hero-copy">
-                <span className="hero-tag">{active ? "WORKOUT IN PROGRESS" : "READY WHEN YOU ARE"}</span>
-                <h2>{active ? "Pick up where you left off." : "Make today count."}</h2>
-                <p>{active ? "Your session is saved automatically. Keep building your momentum." : "Choose an exercise, log your sets and let your progress add up."}</p>
-                <button className="btn btn-primary hero-button" onClick={active ? () => setTab("train") : startWorkout}>{active ? "Continue workout" : "Start a workout"} <span>↗</span></button>
+            <div className="dash-hero">
+              <div className="dash-hero-copy"><span className="dash-live"><i></i>{active ? "WORKOUT IN PROGRESS" : "READY FOR YOUR NEXT SESSION"}</span><h2>{active ? "Keep showing up." : "Stronger starts today."}</h2><p>{active ? "Your workout is safely saved on this device." : "Build consistency one workout at a time."}</p><button className="btn btn-primary" onClick={active ? () => setTab("train") : startWorkout}>{active ? "Resume workout" : "Start workout"} <span>↗</span></button></div>
+              <div className="dash-hero-visual"><span>✦</span><small>{active ? duration(now-active.startedAt) : "LET'S MOVE"}</small></div>
+            </div>
+            <div className="dash-section-head"><div><p className="eyebrow">AT A GLANCE</p><h2>Your stats</h2></div><span className="dash-period">LAST 7 DAYS</span></div>
+            <div className="dash-metrics">
+              <article className="dash-metric metric-blue"><span className="metric-symbol">◷</span><small>TIME TODAY</small><strong>{todayMinutes}<em> min</em></strong><span className="metric-foot">{todayWorkouts.length} sessions</span></article>
+              <article className="dash-metric metric-purple"><span className="metric-symbol">▣</span><small>WORKOUTS</small><strong>{weekWorkouts.length}</strong><span className="metric-foot">{store.workouts.length} all time</span></article>
+              <article className="dash-metric metric-teal"><span className="metric-symbol">⌁</span><small>TRAINING TIME</small><strong>{weekMinutes}<em> min</em></strong><span className="metric-foot">{allTimeHours}h {allTimeMinutes%60}m total</span></article>
+              <article className="dash-metric metric-orange"><span className="metric-symbol">✦</span><small>EST. CALORIES</small><strong>{weekCalories}</strong><span className="metric-foot">Approximate · this week</span></article>
+              <article className="dash-metric metric-pink"><span className="metric-symbol">⚡</span><small>SETS COMPLETED</small><strong>{weekSets}</strong><span className="metric-foot">{totalSets} all time</span></article>
+              <article className="dash-metric metric-green"><span className="metric-symbol">🔥</span><small>CURRENT STREAK</small><strong>{streak}<em> days</em></strong><span className="metric-foot">Best: {bestStreak} days</span></article>
+            </div>
+            <div className="dash-panel weekly-panel">
+              <div className="dash-section-head"><div><p className="eyebrow">BUILDING CONSISTENCY</p><h2>Weekly activity</h2></div><span className="dash-total">{weekWorkouts.length} workouts</span></div>
+              <div className="weekly-chart" role="img" aria-label="Workout minutes for the last seven days">{days.map((d,i)=><div className="chart-day" key={d.label+i}><strong>{d.minutes ? d.minutes+"m" : "—"}</strong><div className="chart-track"><span style={{height:(d.minutes ? Math.max(8,d.minutes/maxDayMinutes*100) : 3)+"%"}} /></div><small>{d.label}</small></div>)}</div>
+              <div className="chart-legend"><span><i></i> Training minutes</span><span>{days.reduce((n,d)=>n+d.count,0)} active sessions</span></div>
+            </div>
+            <div className="dash-two-col">
+              <div className="dash-panel"><div className="dash-section-head"><div><p className="eyebrow">YOUR ROUTINE</p><h2>Top exercises</h2></div></div>
+                {favouriteExercises.length ? <div className="rank-list">{favouriteExercises.map(([exercise,count],i)=><div className="rank-row" key={exercise}><span className="rank-number">{i+1}</span><div><strong>{exercise}</strong><small>{count} sets logged</small></div><b>{count}</b></div>)}</div> : <div className="dash-empty">Log your first set to see your most-used exercises.</div>}
               </div>
-              <div className="hero-art" aria-hidden="true"><div className="art-orbit orbit-one"></div><div className="art-orbit orbit-two"></div><div className="art-core">✳</div><div className="art-dot dot-one"></div><div className="art-dot dot-two"></div></div>
-              {active && <div className="hero-live-time"><span>SESSION TIME</span><strong>{duration(now - active.startedAt)}</strong></div>}
+              <div className="dash-panel"><div className="dash-section-head"><div><p className="eyebrow">TRAINING BALANCE</p><h2>Exercise mix</h2></div></div>
+                {categoryCounts.length ? <div className="mix-list">{categoryCounts.map(c=><div className="mix-row" key={c.name}><div><strong>{c.name}</strong><small>{c.count} sets</small></div><div className="mix-track"><span style={{width:(c.count/Math.max(1,totalSets)*100)+"%"}} /></div></div>)}</div> : <div className="dash-empty">Your exercise categories will appear here.</div>}
+              </div>
             </div>
-
-            <div className="section-heading"><div><p className="eyebrow">THE LAST 7 DAYS</p><h2>Your activity</h2></div><span className="section-note">A little progress, every day</span></div>
-            <div className="stats-grid">
-              <div className="stat-card"><span className="stat-icon mint">▣</span><span className="stat-label">Workouts</span><strong>{weekWorkouts.length}</strong><small>{weekSets} sets logged</small></div>
-              <div className="stat-card"><span className="stat-icon violet">◷</span><span className="stat-label">Time trained</span><strong>{weekMinutes}<em>m</em></strong><small>Total session time</small></div>
-              <div className="stat-card"><span className="stat-icon orange">✦</span><span className="stat-label">Active streak</span><strong>{streak}<em> days</em></strong><small>Keep your rhythm</small></div>
-              <div className="stat-card"><span className="stat-icon blue">⌁</span><span className="stat-label">Est. activity</span><strong>{weekCalories}</strong><small>Activity points</small></div>
-            </div>
-
-            <div className="section-heading"><div><p className="eyebrow">FIND YOUR NEXT MOVE</p><h2>Explore exercises</h2></div><button className="text-button" onClick={() => setTab("train")}>View all <span>→</span></button></div>
-            <div className="category-tabs">{categories.map(c => <button key={c} className={category === c ? "category-tab active" : "category-tab"} onClick={() => setCategory(c)}>{c}</button>)}</div>
-            <div className="exercise-grid">{exercises.filter(e => e.category === category).slice(0, 4).map(e => <button key={e.name} className="exercise-card" onClick={() => { if (!active) { const fresh: ActiveWorkout = { id: String(Date.now()), startedAt: Date.now(), sets: [], selectedExercise: e.name }; setStore(s => ({ ...s, active: fresh })); setSelected(e.name); setReps(10); setWeight(0); setSeconds(e.kind === "cardio" ? 600 : 30); } else { chooseExercise(e); } setTab("train"); }}><span className="exercise-icon">{e.icon}</span><span className="exercise-name">{e.name}</span><span className="exercise-meta">{lastExerciseCount(e.name)} sets logged</span><span className="exercise-arrow">↗</span></button>)}</div>
-
-            <div className="section-heading history-heading"><div><p className="eyebrow">KEEP THE RECORD</p><h2>Recent workouts</h2></div><button className="text-button" onClick={() => setTab("progress")}>See history <span>→</span></button></div>
-            {lastWorkout ? <div className="recent-card"><div className="recent-icon">✳</div><div className="recent-info"><strong>Workout session</strong><span>{dateLabel(lastWorkout.startedAt)} · {lastWorkout.sets.length} sets</span></div><strong className="recent-time">{duration(lastWorkout.endedAt - lastWorkout.startedAt)}</strong></div> : <div className="empty-card"><span>◷</span><strong>Your first session starts here.</strong><p>Completed workouts will appear here.</p></div>}
+            <div className="dash-section-head dash-lower-head"><div><p className="eyebrow">KEEP THE MOMENTUM</p><h2>Recent workouts</h2></div><button className="text-button" onClick={() => setTab("progress")}>View history →</button></div>
+            {lastWorkout ? <div className="recent-card"><div className="recent-icon">✳</div><div className="recent-info"><strong>Workout session</strong><span>{dateLabel(lastWorkout.startedAt)} · {lastWorkout.sets.length} sets</span></div><strong className="recent-time">{duration(lastWorkout.endedAt-lastWorkout.startedAt)}</strong></div> : <div className="empty-card"><span>◷</span><strong>Your first session starts here.</strong><p>Completed workouts and training time will appear here.</p></div>}
+            <div className="dash-quick-actions"><button className="quick-action" onClick={() => setTab("train")}><span>＋</span><strong>Log a workout</strong><small>Record sets and time</small></button><button className="quick-action" onClick={() => setTab("progress")}><span>▥</span><strong>View progress</strong><small>Explore your history</small></button></div>
           </section>
         )}
 
