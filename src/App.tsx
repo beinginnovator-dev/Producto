@@ -124,6 +124,11 @@ function App() {
     return best;
   })();
   const allTimeHours = Math.floor(allTimeMinutes / 60);
+  const bestLift = store.workouts.flatMap(w => w.sets).reduce((best, s) => Math.max(best, s.weight || 0), 0);
+  const longestWorkout = store.workouts.reduce((best, w) => Math.max(best, w.endedAt - w.startedAt), 0);
+  const mostSets = store.workouts.reduce((best, w) => Math.max(best, w.sets.length), 0);
+  const nextMilestone = [1, 5, 10, 25, 50, 100].find(n => store.workouts.length < n) ?? 100;
+
 
 
   const startWorkout = () => {
@@ -211,6 +216,16 @@ function App() {
               <div className="dash-panel"><div className="dash-section-head"><div><p className="eyebrow">TRAINING BALANCE</p><h2>Exercise mix</h2></div></div>
                 {categoryCounts.length ? <div className="mix-list">{categoryCounts.map(c=><div className="mix-row" key={c.name}><div><strong>{c.name}</strong><small>{c.count} sets</small></div><div className="mix-track"><span style={{width:(c.count/Math.max(1,totalSets)*100)+"%"}} /></div></div>)}</div> : <div className="dash-empty">Your exercise categories will appear here.</div>}
               </div>
+            </div>
+            <div className="dash-panel records-panel">
+              <div className="dash-section-head"><div><p className="eyebrow">YOUR PERSONAL BESTS</p><h2>Records & milestones</h2></div><span className="dash-total">ALL TIME</span></div>
+              <div className="records-grid">
+                <div><span>HEAVIEST WEIGHT</span><strong>{bestLift ? bestLift+" kg" : "—"}</strong><small>{bestLift ? "Best logged lift" : "Log a weighted set"}</small></div>
+                <div><span>LONGEST SESSION</span><strong>{longestWorkout ? duration(longestWorkout) : "—"}</strong><small>Time in one workout</small></div>
+                <div><span>MOST SETS</span><strong>{mostSets || "—"}</strong><small>In a single session</small></div>
+              </div>
+              <div className="milestone-line"><span>🏅 {store.workouts.length >= 1 ? "Workout milestone unlocked" : "Your first workout milestone"}</span><strong>{store.workouts.length} / {nextMilestone} workouts</strong></div>
+              <div className="milestone-track"><span style={{width:(store.workouts.length/nextMilestone*100)+"%"}} /></div>
             </div>
             <div className="dash-section-head dash-lower-head"><div><p className="eyebrow">KEEP THE MOMENTUM</p><h2>Recent workouts</h2></div><button className="text-button" onClick={() => setTab("progress")}>View history →</button></div>
             {lastWorkout ? <div className="recent-card"><div className="recent-icon">✳</div><div className="recent-info"><strong>Workout session</strong><span>{dateLabel(lastWorkout.startedAt)} · {lastWorkout.sets.length} sets</span></div><strong className="recent-time">{duration(lastWorkout.endedAt-lastWorkout.startedAt)}</strong></div> : <div className="empty-card"><span>◷</span><strong>Your first session starts here.</strong><p>Completed workouts and training time will appear here.</p></div>}
