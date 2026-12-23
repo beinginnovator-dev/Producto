@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 type Tab = "home" | "train" | "progress";
 type Category = "Cardio" | "Upper body" | "Lower body" | "Core" | "Mobility";
 type Exercise = { name: string; category: Category; icon: string; kind: "reps" | "time" | "cardio" };
-type SetEntry = { id: string; exercise: string; reps: number; weight: number; seconds: number; loggedAt: number };
+type SetEntry = { id: string; exercise: string; reps: number; weight: number; seconds: number; laps?: number; distanceKm?: number; speed?: number; resistance?: number; loggedAt: number };
 type Workout = { id: string; startedAt: number; endedAt: number; sets: SetEntry[] };
 type ActiveWorkout = { id: string; startedAt: number; sets: SetEntry[]; selectedExercise: string | null };
 type Store = { active: ActiveWorkout | null; workouts: Workout[] };
@@ -68,6 +68,14 @@ function App() {
   const [reps, setReps] = useState(10);
   const [weight, setWeight] = useState(0);
   const [seconds, setSeconds] = useState(30);
+  const [setStartedAt, setSetStartedAt] = useState<number | null>(null);
+  const [setElapsed, setSetElapsed] = useState(0);
+  const [lapCount, setLapCount] = useState(0);
+  const [distanceKm, setDistanceKm] = useState(0);
+  const [speed, setSpeed] = useState(0);
+  const [resistance, setResistance] = useState(1);
+  const [targetSets, setTargetSets] = useState(3);
+  const [optionsOpen, setOptionsOpen] = useState(true);
   const [now, setNow] = useState(Date.now());
   const [name, setName] = useState(() => localStorage.getItem("gym-coach-name") || "");
   const [nameEditing, setNameEditing] = useState(false);
@@ -79,6 +87,8 @@ function App() {
 
   const active = store.active;
   const selectedExercise = exercises.find(e => e.name === selected) ?? null;
+  const currentSetSeconds = setStartedAt ? Math.floor((now - setStartedAt) / 1000) : setElapsed;
+  const exerciseSetCount = selected ? active?.sets.filter(s => s.exercise === selected).length ?? 0 : 0;
   const weekWorkouts = store.workouts.filter(w => w.endedAt >= weekStart());
   const weekSets = weekWorkouts.reduce((n, w) => n + w.sets.length, 0);
   const weekMinutes = Math.round(weekWorkouts.reduce((n, w) => n + w.endedAt - w.startedAt, 0) / 60000);
@@ -139,9 +149,10 @@ function App() {
   const chooseExercise = (exercise: Exercise) => {
     setSelected(exercise.name);
     setReps(10); setWeight(0); setSeconds(exercise.kind === "cardio" ? 600 : 30);
+    setSetStartedAt(null); setSetElapsed(0); setLapCount(0); setDistanceKm(0); setSpeed(0); setResistance(1);
     setStore(s => s.active ? ({ ...s, active: { ...s.active, selectedExercise: exercise.name } }) : s);
   };
-  const addSet = () => {
+  const addSet = (timedSeconds?: number) => {
     if (!active || !selectedExercise) return;
     const entry: SetEntry = {
       id: String(Date.now()) + "-" + Math.random().toString(36).slice(2, 7),
@@ -240,15 +251,33 @@ function App() {
               <>
                 <div className="session-banner"><div><span className="session-label"><i></i> ACTIVE SESSION</span><strong>{duration(now - active.startedAt)}</strong><small>Started {new Date(active.startedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</small></div><div className="session-count"><strong>{active.sets.length}</strong><span>SETS LOGGED</span></div></div>
                 {selectedExercise ? (
-                  <div className="workout-panel">
-                    <button className="back-link" onClick={() => { setSelected(null); setStore(s => s.active ? ({ ...s, active: { ...s.active, selectedExercise: null } }) : s); }}>← All exercises</button>
-                    <div className="exercise-focus"><span className="focus-icon">{selectedExercise.icon}</span><div><p className="eyebrow">{selectedExercise.category.toUpperCase()}</p><h2>{selectedExercise.name}</h2></div></div>
-                    <div className="entry-fields">
-                      {selectedExercise.kind === "reps" ? <><label>Reps per set<input type="number" min="1" max="500" value={reps} onChange={e => setReps(Math.max(1, Number(e.target.value)))} /></label><label>Weight (kg)<input type="number" min="0" step="0.5" value={weight} onChange={e => setWeight(Math.max(0, Number(e.target.value)))} /></label></> : <label>{selectedExercise.kind === "cardio" ? "Duration (minutes)" : "Hold time (seconds)"}<input type="number" min="1" value={selectedExercise.kind === "cardio" ? Math.round(seconds / 60) : seconds} onChange={e => setSeconds(Math.max(1, Number(e.target.value)) * (selectedExercise.kind === "cardio" ? 60 : 1))} /></label>}
+                  <div className="scoreboard-panel">
+                    <button className="back-link" onClick={() => { setSetStartedAt(null); setSelected(null); setStore(s => s.active ? ({ ...s, active: { ...s.active, selectedExercise: null } }) : s); }}>← All exercises</button>
+                    <div className="scoreboard-topline"><span className="score-category">{selectedExercise.category.toUpperCase()}</span><span className="athlete-name">👤 {name || "ATHLETE"}</span><span className={setStartedAt ? "exercise-status live" : "exercise-status"}>{setStartedAt ? "● LIVE" : "READY"}</span></div>
+                    <div className="scoreboard-title"><span className="score-exercise-icon">{selectedExercise.icon}</span><h2>{selectedExercise.name}</h2><p>{selectedExercise.kind === "cardio" ? "Cardio machine · Live tracking" : selectedExercise.kind === "time" ? "Timed exercise · Hold tracking" : "Strength exercise · Set tracking"}</p><strong>{setStartedAt ? "Set in progress. Keep going!" : "Ready when you are. Start your next set."}</strong></div>
+                    <div className="score-live-row">
+                      <div><small>SET {Math.min(exerciseSetCount + 1, targetSets)} OF {targetSets}</small><strong className="score-clock">{duration(currentSetSeconds * 1000)}</strong><span>{setStartedAt ? "in progress" : "ready"}</span></div>
+                      <div className="score-illustration">{selectedExercise.icon}</div>
+                      <div><small>{selectedExercise.kind === "cardio" ? "LAPS" : selectedExercise.kind === "reps" ? "REPS" : "HOLD"}</small><strong>{selectedExercise.kind === "cardio" ? lapCount : selectedExercise.kind === "reps" ? reps : duration(seconds*1000)}</strong><span>{selectedExercise.kind === "cardio" ? "Distance " + distanceKm.toFixed(2) + " km" : selectedExercise.kind === "reps" ? (weight ? weight + " kg" : "Bodyweight") : "Target duration"}</span></div>
                     </div>
-                    <button className="btn btn-primary log-button" onClick={addSet}>＋ Log set</button>
-                    {active.sets.filter(s => s.exercise === selectedExercise.name).length > 0 && <div className="logged-list"><p className="eyebrow">THIS EXERCISE</p>{active.sets.filter(s => s.exercise === selectedExercise.name).map((s, i) => <div className="logged-row" key={s.id}><span>Set {i + 1}</span><strong>{s.reps ? s.reps + " reps" + (s.weight ? " · " + s.weight + " kg" : "") : duration(s.seconds * 1000)}</strong></div>)}</div>}
+                    <div className="score-total-row"><div><small>SETS</small><strong>{exerciseSetCount}/{targetSets}</strong></div><div><small>SET TIME</small><strong>{duration(currentSetSeconds*1000)}</strong></div><div><small>TOTAL TIME</small><strong>{duration(active.sets.filter(s=>s.exercise===selectedExercise.name).reduce((n,s)=>n+s.seconds,0)*1000+currentSetSeconds*1000)}</strong></div></div>
                   </div>
+                  <div className="score-actions">
+                    <button className="score-start" onClick={() => { if (setStartedAt) { const elapsed=Math.max(1,Math.floor((Date.now()-setStartedAt)/1000)); setSetStartedAt(null); addSet(elapsed); setSetElapsed(0); setLapCount(0); } else { setSetStartedAt(Date.now()); } }}>{setStartedAt ? "✓ Finish & save set" : "▶ Start set " + (exerciseSetCount+1)}</button>
+                    {selectedExercise.kind === "cardio" && <button className="score-secondary" onClick={() => setLapCount(v=>v+1)}>＋ Record lap</button>}
+                    {selectedExercise.kind === "reps" && <button className="score-secondary" onClick={addSet}>＋ Log set</button>}
+                    {selectedExercise.kind === "time" && <button className="score-secondary" onClick={() => setSetElapsed(v=>v+15)}>＋ 15 sec</button>}
+                  </div>
+                  {selectedExercise.kind === "cardio" && <div className="score-input-grid">
+                    <label>Distance (km)<input type="number" min="0" step="0.01" value={distanceKm} onChange={e=>setDistanceKm(Math.max(0,Number(e.target.value)))}/></label>
+                    <label>Speed<input type="number" min="0" step="0.1" value={speed} onChange={e=>setSpeed(Math.max(0,Number(e.target.value)))}/></label>
+                    <label>Resistance<input type="number" min="1" max="30" value={resistance} onChange={e=>setResistance(Math.max(1,Number(e.target.value)))}/></label>
+                    <label>Target set time (min)<input type="number" min="1" value={Math.max(1,Math.round(seconds/60))} onChange={e=>setSeconds(Math.max(1,Number(e.target.value))*60)}/></label>
+                  </div>}
+                  {selectedExercise.kind === "reps" && <div className="score-input-grid"><label>Reps per set<input type="number" min="1" value={reps} onChange={e=>setReps(Math.max(1,Number(e.target.value)))}/></label><label>Weight (kg)<input type="number" min="0" step="0.5" value={weight} onChange={e=>setWeight(Math.max(0,Number(e.target.value)))}/></label></div>}
+                  <div className="score-options-head"><span>OPTIONS</span><button onClick={()=>setOptionsOpen(v=>!v)}>{optionsOpen ? "Hide ▲" : "Show ▼"}</button></div>
+                  {optionsOpen && <div className="score-options"><label>Planned sets<div className="stepper"><button onClick={()=>setTargetSets(v=>Math.max(1,v-1))}>−</button><strong>{targetSets}</strong><button onClick={()=>setTargetSets(v=>Math.min(20,v+1))}>＋</button></div></label><p>Completed sets are saved automatically when you finish a timed set. Lap counts, distance, speed and resistance are saved with each cardio set.</p></div>}
+                  {active.sets.filter(s => s.exercise === selectedExercise.name).length > 0 && <div className="logged-list"><p className="eyebrow">SET SCORECARD</p>{active.sets.filter(s => s.exercise === selectedExercise.name).map((s, i) => <div className="logged-row" key={s.id}><span>Set {i + 1} · {s.laps ?? 0} laps</span><strong>{s.reps ? s.reps + " reps" + (s.weight ? " · " + s.weight + " kg" : "") : duration(s.seconds * 1000)}{s.distanceKm ? " · "+s.distanceKm+" km" : ""}</strong></div>)}</div>}
                 ) : (
                   <>
                     <div className="section-heading"><div><p className="eyebrow">EXERCISE LIBRARY</p><h2>Choose an exercise</h2></div></div>
