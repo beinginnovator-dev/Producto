@@ -99,7 +99,7 @@ body { margin:0; font-family:system-ui; background:var(--bg); color:var(--text);
 .card { background:var(--card); border-radius:12px; padding:16px; margin-bottom:16px; }
 .category-tabs button { background:#2a3a4e; color:var(--text); border:none; padding:8px 12px; border-radius:20px; margin:4px; cursor:pointer; }
 .category-tabs button.active { background:var(--accent); color:#0f1419; }
-.exercise-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:8px; margin:12px 0; min-height:80px; }
+.exercise-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:8px; margin:12px 0; min-height:100px; }
 .exercise-item { background:#243044; padding:10px; border-radius:8px; cursor:pointer; }
 .set-row { display:grid; grid-template-columns:40px 1fr 1fr 1fr 80px; gap:8px; margin:6px 0; }
 .set-row input, .set-row select { background:#0f1419; color:var(--text); border:1px solid #2a3a4e; padding:8px; border-radius:6px; }
@@ -109,8 +109,9 @@ body { margin:0; font-family:system-ui; background:var(--bg); color:var(--text);
   100% { background:var(--card); color:var(--text); }
 }
 .flash { animation: flash 0.6s ease; }
-#addpanel { display:none; }
-#addpanel.open { display:block; }
+.modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:1000; justify-content:center; align-items:flex-start; padding:20px; overflow:auto; }
+.modal.open { display:flex; }
+.modal-content { background:var(--card); border-radius:12px; padding:20px; width:100%; max-width:700px; margin-top:40px; }
 </style>
 </head>
 <body>
@@ -123,6 +124,18 @@ body { margin:0; font-family:system-ui; background:var(--bg); color:var(--text);
   </div>
 </div>
 <div class="container" id="app"></div>
+
+<div class="modal" id="addModal">
+  <div class="modal-content">
+    <h3>Add Exercise</h3>
+    <div class="category-tabs" id="cats"></div>
+    <div class="exercise-grid" id="grid"></div>
+    <input id="custom" placeholder="Or type custom name" style="width:100%;padding:10px;background:#0f1419;color:var(--text);border:1px solid #2a3a4e;border-radius:8px;margin:8px 0;">
+    <button class="btn" onclick="confirmEx()">Add</button>
+    <button class="btn" onclick="closeAdd()">Cancel</button>
+  </div>
+</div>
+
 <script>
 const CATEGORIES = {
   Chest: ["Bench Press (Barbell)","Bench Press (Dumbbell)","Incline Bench Press","Push-Up","Chest Fly"],
@@ -170,11 +183,6 @@ function renderLog() {
     '<div class="card"><div style="display:flex;justify-content:space-between;"><h2>' + (current.name||'Workout') + '</h2><div class="timer">' + mins + 'm</div></div>' +
     '<button class="btn" onclick="openAdd()">+ Add Exercise</button> ' +
     '<button class="btn" style="background:#ef4444" onclick="finishW()">Finish</button></div>' +
-    '<div class="card" id="addpanel"><h3>Add Exercise</h3>' +
-    '<div class="category-tabs" id="cats"></div>' +
-    '<div class="exercise-grid" id="grid"></div>' +
-    '<input id="custom" placeholder="Or type custom name" style="width:100%;padding:10px;background:#0f1419;color:var(--text);border:1px solid #2a3a4e;border-radius:8px;margin:8px 0;">' +
-    '<button class="btn" onclick="confirmEx()">Add</button> <button class="btn" onclick="closeAdd()">Cancel</button></div>' +
     '<div id="exlist"></div>';
   renderEx();
 }
@@ -184,11 +192,13 @@ function startW() {
   renderLog();
 }
 function openAdd() {
-  document.getElementById('addpanel').classList.add('open');
+  document.getElementById('addModal').classList.add('open');
   buildCats(selectedCat);
+  document.getElementById('custom').value = '';
+  document.getElementById('custom').focus();
 }
 function closeAdd() {
-  document.getElementById('addpanel').classList.remove('open');
+  document.getElementById('addModal').classList.remove('open');
 }
 function buildCats(cat) {
   selectedCat = cat;
@@ -212,7 +222,6 @@ function confirmEx() {
   lastAddedIndex = current.exercises.length - 1;
   closeAdd();
   renderEx();
-  if(input) input.value = '';
 }
 function renderEx() {
   const el = document.getElementById('exlist');
