@@ -4,7 +4,6 @@ package main
 
 import (
 	"encoding/json"
-	"fmt"
 	"html/template"
 	"net/http"
 	"sync"
@@ -20,9 +19,8 @@ type Set struct {
 }
 
 type Exercise struct {
-	Name  string `json:"name"`
-	Sets  []Set  `json:"sets"`
-	Notes string `json:"notes,omitempty"`
+	Name string `json:"name"`
+	Sets []Set  `json:"sets"`
 }
 
 type Workout struct {
@@ -32,7 +30,6 @@ type Workout struct {
 	Duration  int        `json:"duration,omitempty"`
 	Volume    int        `json:"volume,omitempty"`
 	Exercises []Exercise `json:"exercises"`
-	Notes     string     `json:"notes,omitempty"`
 }
 
 var (
@@ -109,7 +106,6 @@ body { margin:0; font-family:system-ui; background:var(--bg); color:var(--text);
 .timer { font-size:1.4rem; font-weight:bold; color:var(--accent); }
 @keyframes flash {
   0% { background:#00d4aa; color:#0f1419; transform:scale(1.02); }
-  50% { background:#00d4aa; }
   100% { background:var(--card); color:var(--text); transform:scale(1); }
 }
 .flash { animation: flash 0.8s ease; }
@@ -139,10 +135,13 @@ let workouts = [];
 let current = null;
 let startTime = null;
 let lastAddedIndex = -1;
+let showAddPanel = false;
 
 async function load() {
-  const res = await fetch('/api/workouts');
-  workouts = await res.json() || [];
+  try {
+    const res = await fetch('/api/workouts');
+    workouts = await res.json() || [];
+  } catch(e) { workouts = []; }
 }
 async function saveWorkout(w) {
   const res = await fetch('/api/workouts', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(w)});
@@ -156,100 +155,110 @@ function show(tab) {
   else renderStats();
 }
 function renderLog() {
+  const app = document.getElementById('app');
   if(!current) {
-    document.getElementById('app').innerHTML = `
-      <div class="card">
-        <h2>Start Workout</h2>
-        <input id="wname" placeholder="Workout name (optional)" style="width:100%;padding:10px;background:#0f1419;color:var(--text);border:1px solid #2a3a4e;border-radius:8px;margin:8px 0;">
-        <input type="date" id="wdate" value="${new Date().toISOString().slice(0,10)}" style="width:100%;padding:10px;background:#0f1419;color:var(--text);border:1px solid #2a3a4e;border-radius:8px;margin:8px 0;">
-        <button class="btn" onclick="startW()">Start Workout</button>
-      </div>`;
+    app.innerHTML = '<div class="card"><h2>Start Workout</h2>' +
+      '<input id="wname" placeholder="Workout name (optional)" style="width:100%;padding:10px;background:#0f1419;color:var(--text);border:1px solid #2a3a4e;border-radius:8px;margin:8px 0;">' +
+      '<input type="date" id="wdate" value="' + new Date().toISOString().slice(0,10) + '" style="width:100%;padding:10px;background:#0f1419;color:var(--text);border:1px solid #2a3a4e;border-radius:8px;margin:8px 0;">' +
+      '<button class="btn" onclick="startW()">Start Workout</button></div>';
     return;
   }
   const mins = Math.floor((Date.now()-startTime)/60000);
-  document.getElementById('app').innerHTML = `
-    <div class="card">
-      <div style="display:flex;justify-content:space-between;"><h2>${current.name||'Workout'}</h2><div class="timer">${mins}m</div></div>
-      <button class="btn" onclick="addEx()">+ Add Exercise</button>
-      <button class="btn" style="background:#ef4444" onclick="finishW()">Finish</button>
-    </div>
-    <div id="exlist"></div>`;
+  let html = '<div class="card"><div style="display:flex;justify-content:space-between;"><h2>' + (current.name||'Workout') + '</h2><div class="timer">' + mins + 'm</div></div>' +
+    '<button class="btn" onclick="toggleAdd()">+ Add Exercise</button>' +
+    '<button class="btn" style="background:#ef4444" onclick="finishW()">Finish</button></div>';
+
+  if(showAddPanel) {
+    html += '<div class="card" id="addpanel"><h3>Add Exercise</h3><div class="category-tabs" id="cats"></div><div class="exercise-grid" id="grid"></div>' +
+      '<input id="custom" placeholder="Or type custom name" style="width:100%;padding:10px;background:#0f1419;color:var(--text);border:1px solid #2a3a4e;border-radius:8px;margin:8px 0;">' +
+      '<button class="btn" onclick="confirmEx()">Add</button> <button class="btn" onclick="toggleAdd()">Cancel</button></div>';
+  }
+
+  html += '<div id="exlist"></div>';
+  app.innerHTML = html;
+  if(showAddPanel) buildCats('Chest');
   renderEx();
 }
 function startW() {
   current = {name:document.getElementById('wname').value, date:document.getElementById('wdate').value, exercises:[]};
   startTime = Date.now();
+  showAddPanel = false;
   renderLog();
 }
-function addEx() {
-  const cats = Object.keys(CATEGORIES).map(c=>`<button onclick="selCat('${c}')">${c}</button>`).join('');
-  const div = document.createElement('div');
-  div.className = 'card';
-  div.innerHTML = `<h3>Add Exercise</h3><div class="category-tabs">${cats}</div><div class="exercise-grid" id="grid"></div>
-    <input id="custom" placeholder="Or custom name" style="width:100%;padding:10px;background:#0f1419;color:var(--text);border:1px solid #2a3a4e;border-radius:8px;margin:8px 0;">
-    <button class="btn" onclick="confirmEx()">Add</button><button class="btn" onclick="this.parentElement.remove()">Cancel</button>`;
-  document.getElementById('exlist').before(div);
-  selCat('Chest');
+function toggleAdd() {
+  showAddPanel = !showAddPanel;
+  renderLog();
 }
-function selCat(cat) {
-  document.querySelectorAll('.category-tabs button').forEach(b=>b.classList.toggle('active', b.textContent===cat));
-  document.getElementById('grid').innerHTML = CATEGORIES[cat].map(e=>`<div class="exercise-item" onclick="document.getElementById('custom').value='${e}'">${e}</div>`).join('');
+function buildCats(selected) {
+  const catsEl = document.getElementById('cats');
+  if(!catsEl) return;
+  catsEl.innerHTML = Object.keys(CATEGORIES).map(c => 
+    '<button class="' + (c===selected?'active':'') + '" onclick="buildCats(\'' + c + '\')">' + c + '</button>'
+  ).join('');
+  const grid = document.getElementById('grid');
+  if(grid && CATEGORIES[selected]) {
+    grid.innerHTML = CATEGORIES[selected].map(e => 
+      '<div class="exercise-item" onclick="document.getElementById(\'custom\').value=\'' + e + '\'">' + e + '</div>'
+    ).join('');
+  }
 }
 function confirmEx() {
-  const name = document.getElementById('custom').value.trim();
-  if(!name) return;
+  const input = document.getElementById('custom');
+  const name = input ? input.value.trim() : '';
+  if(!name) return alert('Select or type an exercise name');
   current.exercises.push({name, sets:[{reps:'',weight:'',rpe:'',unit:'kg'}]});
   lastAddedIndex = current.exercises.length - 1;
-  document.querySelector('.card:has(#custom)')?.remove();
-  renderEx();
+  showAddPanel = false;
+  renderLog();
 }
 function renderEx() {
   const el = document.getElementById('exlist');
   if(!el) return;
-  el.innerHTML = current.exercises.map((ex,ei)=>`
-    <div class="card${ei===lastAddedIndex?' flash':''}" id="ex-${ei}"><h3>${ex.name} <button onclick="current.exercises.splice(${ei},1);renderEx()" style="float:right;background:#ef4444;color:white;border:none;border-radius:4px;padding:2px 8px;">×</button></h3>
-    ${ex.sets.map((s,si)=>`
-      <div class="set-row">
-        <span>${si+1}</span>
-        <input type="number" placeholder="Reps" value="${s.reps}" onchange="current.exercises[${ei}].sets[${si}].reps=this.value">
-        <input type="number" step="0.5" placeholder="Weight" value="${s.weight}" onchange="current.exercises[${ei}].sets[${si}].weight=this.value">
-        <input type="number" step="0.5" placeholder="RPE" value="${s.rpe}" onchange="current.exercises[${ei}].sets[${si}].rpe=this.value">
-        <select onchange="current.exercises[${ei}].sets[${si}].unit=this.value"><option>kg</option><option>lb</option></select>
-      </div>`).join('')}
-    <button class="btn" onclick="current.exercises[${ei}].sets.push({reps:'',weight:'',rpe:'',unit:'kg'});renderEx()">+ Set</button>
-    </div>`).join('');
-  if(lastAddedIndex >= 0) {
-    setTimeout(() => { lastAddedIndex = -1; }, 900);
-  }
+  el.innerHTML = current.exercises.map((ex,ei)=> 
+    '<div class="card' + (ei===lastAddedIndex?' flash':'') + '"><h3>' + ex.name + 
+    ' <button onclick="current.exercises.splice(' + ei + ',1);renderLog()" style="float:right;background:#ef4444;color:white;border:none;border-radius:4px;padding:2px 8px;">×</button></h3>' +
+    ex.sets.map((s,si)=> 
+      '<div class="set-row"><span>' + (si+1) + '</span>' +
+      '<input type="number" placeholder="Reps" value="' + (s.reps||'') + '" onchange="current.exercises[' + ei + '].sets[' + si + '].reps=this.value">' +
+      '<input type="number" step="0.5" placeholder="Weight" value="' + (s.weight||'') + '" onchange="current.exercises[' + ei + '].sets[' + si + '].weight=this.value">' +
+      '<input type="number" step="0.5" placeholder="RPE" value="' + (s.rpe||'') + '" onchange="current.exercises[' + ei + '].sets[' + si + '].rpe=this.value">' +
+      '<select onchange="current.exercises[' + ei + '].sets[' + si + '].unit=this.value"><option' + (s.unit==='kg'?' selected':'') + '>kg</option><option' + (s.unit==='lb'?' selected':'') + '>lb</option></select></div>'
+    ).join('') +
+    '<button class="btn" onclick="current.exercises[' + ei + '].sets.push({reps:\'\',weight:\'\',rpe:\'\',unit:\'kg\'});renderLog()">+ Set</button></div>'
+  ).join('');
+  if(lastAddedIndex >= 0) setTimeout(() => { lastAddedIndex = -1; }, 900);
 }
 async function finishW() {
-  if(!current.exercises.length) return alert('Add exercises');
+  if(!current.exercises.length) return alert('Add at least one exercise');
   current.duration = Math.floor((Date.now()-startTime)/1000);
   await saveWorkout(current);
-  current = null; startTime = null;
+  current = null; startTime = null; showAddPanel = false;
   await load();
   show('history');
 }
 function renderHistory() {
   const app = document.getElementById('app');
-  if(!workouts.length) { app.innerHTML='<div class="card">No workouts yet (data is in-memory on Workers)</div>'; return; }
-  app.innerHTML = '<div class="card"><h2>History</h2>' + workouts.slice().reverse().map(w=>`
-    <div style="padding:10px 0;border-bottom:1px solid #2a3a4e;cursor:pointer" onclick="view(${w.id})">
-      <b>${w.name||'Workout'} #${w.id}</b> — ${w.date}<br>
-      <small style="color:var(--muted)">${w.exercises.length} ex · ${Math.floor((w.duration||0)/60)} min · Vol: ${w.volume||0}</small>
-    </div>`).join('') + '</div>';
+  if(!workouts.length) { app.innerHTML='<div class="card">No workouts yet</div>'; return; }
+  app.innerHTML = '<div class="card"><h2>History</h2>' + workouts.slice().reverse().map(w=>
+    '<div style="padding:10px 0;border-bottom:1px solid #2a3a4e;cursor:pointer" onclick="view(' + w.id + ')">' +
+    '<b>' + (w.name||'Workout') + ' #' + w.id + '</b> — ' + w.date + '<br>' +
+    '<small style="color:var(--muted)">' + w.exercises.length + ' ex · ' + Math.floor((w.duration||0)/60) + ' min · Vol: ' + (w.volume||0) + '</small></div>'
+  ).join('') + '</div>';
 }
 function view(id) {
   const w = workouts.find(x=>x.id===id);
-  document.getElementById('app').innerHTML = `<div class="card"><button class="btn" onclick="show('history')">Back</button>
-    <h2>${w.name||'Workout'} #${w.id}</h2><p>${w.date}</p></div>` +
-    w.exercises.map(ex=>`<div class="card"><h3>${ex.name}</h3>${ex.sets.map((s,i)=>`<div>${i+1}. ${s.reps} reps @ ${s.weight} ${s.unit} ${s.rpe?'(RPE '+s.rpe+')':''}</div>`).join('')}</div>`).join('');
+  if(!w) return;
+  document.getElementById('app').innerHTML = '<div class="card"><button class="btn" onclick="show(\'history\')">Back</button>' +
+    '<h2>' + (w.name||'Workout') + ' #' + w.id + '</h2><p>' + w.date + '</p></div>' +
+    w.exercises.map(ex=>'<div class="card"><h3>' + ex.name + '</h3>' +
+      ex.sets.map((s,i)=>'<div>' + (i+1) + '. ' + s.reps + ' reps @ ' + s.weight + ' ' + s.unit + (s.rpe?' (RPE '+s.rpe+')':'') + '</div>').join('') +
+    '</div>').join('');
 }
 function renderStats() {
-  if(!workouts.length) { document.getElementById('app').innerHTML='<div class="card">No data</div>'; return; }
+  const app = document.getElementById('app');
+  if(!workouts.length) { app.innerHTML='<div class="card">No data</div>'; return; }
   const totalV = workouts.reduce((s,w)=>s+(w.volume||0),0);
-  document.getElementById('app').innerHTML = `<div class="card"><h2>Stats</h2>
-    <p>Workouts: ${workouts.length}</p><p>Total Volume: ${totalV}</p></div>`;
+  app.innerHTML = '<div class="card"><h2>Stats</h2><p>Workouts: ' + workouts.length + '</p><p>Total Volume: ' + totalV + '</p></div>';
 }
 load().then(()=>show('log'));
 </script>
