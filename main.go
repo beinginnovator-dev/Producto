@@ -99,16 +99,18 @@ body { margin:0; font-family:system-ui; background:var(--bg); color:var(--text);
 .card { background:var(--card); border-radius:12px; padding:16px; margin-bottom:16px; }
 .category-tabs button { background:#2a3a4e; color:var(--text); border:none; padding:8px 12px; border-radius:20px; margin:4px; cursor:pointer; }
 .category-tabs button.active { background:var(--accent); color:#0f1419; }
-.exercise-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:8px; margin:12px 0; }
+.exercise-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:8px; margin:12px 0; min-height:80px; }
 .exercise-item { background:#243044; padding:10px; border-radius:8px; cursor:pointer; }
 .set-row { display:grid; grid-template-columns:40px 1fr 1fr 1fr 80px; gap:8px; margin:6px 0; }
 .set-row input, .set-row select { background:#0f1419; color:var(--text); border:1px solid #2a3a4e; padding:8px; border-radius:6px; }
 .timer { font-size:1.4rem; font-weight:bold; color:var(--accent); }
 @keyframes flash {
-  0% { background:#00d4aa; color:#0f1419; transform:scale(1.02); }
-  100% { background:var(--card); color:var(--text); transform:scale(1); }
+  0% { background:#00d4aa; color:#0f1419; }
+  100% { background:var(--card); color:var(--text); }
 }
-.flash { animation: flash 0.8s ease; }
+.flash { animation: flash 0.6s ease; }
+#addpanel { display:none; }
+#addpanel.open { display:block; }
 </style>
 </head>
 <body>
@@ -135,7 +137,7 @@ let workouts = [];
 let current = null;
 let startTime = null;
 let lastAddedIndex = -1;
-let showAddPanel = false;
+let selectedCat = 'Chest';
 
 async function load() {
   try {
@@ -164,41 +166,41 @@ function renderLog() {
     return;
   }
   const mins = Math.floor((Date.now()-startTime)/60000);
-  let html = '<div class="card"><div style="display:flex;justify-content:space-between;"><h2>' + (current.name||'Workout') + '</h2><div class="timer">' + mins + 'm</div></div>' +
-    '<button class="btn" onclick="toggleAdd()">+ Add Exercise</button>' +
-    '<button class="btn" style="background:#ef4444" onclick="finishW()">Finish</button></div>';
-
-  if(showAddPanel) {
-    html += '<div class="card" id="addpanel"><h3>Add Exercise</h3><div class="category-tabs" id="cats"></div><div class="exercise-grid" id="grid"></div>' +
-      '<input id="custom" placeholder="Or type custom name" style="width:100%;padding:10px;background:#0f1419;color:var(--text);border:1px solid #2a3a4e;border-radius:8px;margin:8px 0;">' +
-      '<button class="btn" onclick="confirmEx()">Add</button> <button class="btn" onclick="toggleAdd()">Cancel</button></div>';
-  }
-
-  html += '<div id="exlist"></div>';
-  app.innerHTML = html;
-  if(showAddPanel) buildCats('Chest');
+  app.innerHTML = 
+    '<div class="card"><div style="display:flex;justify-content:space-between;"><h2>' + (current.name||'Workout') + '</h2><div class="timer">' + mins + 'm</div></div>' +
+    '<button class="btn" onclick="openAdd()">+ Add Exercise</button> ' +
+    '<button class="btn" style="background:#ef4444" onclick="finishW()">Finish</button></div>' +
+    '<div class="card" id="addpanel"><h3>Add Exercise</h3>' +
+    '<div class="category-tabs" id="cats"></div>' +
+    '<div class="exercise-grid" id="grid"></div>' +
+    '<input id="custom" placeholder="Or type custom name" style="width:100%;padding:10px;background:#0f1419;color:var(--text);border:1px solid #2a3a4e;border-radius:8px;margin:8px 0;">' +
+    '<button class="btn" onclick="confirmEx()">Add</button> <button class="btn" onclick="closeAdd()">Cancel</button></div>' +
+    '<div id="exlist"></div>';
   renderEx();
 }
 function startW() {
   current = {name:document.getElementById('wname').value, date:document.getElementById('wdate').value, exercises:[]};
   startTime = Date.now();
-  showAddPanel = false;
   renderLog();
 }
-function toggleAdd() {
-  showAddPanel = !showAddPanel;
-  renderLog();
+function openAdd() {
+  document.getElementById('addpanel').classList.add('open');
+  buildCats(selectedCat);
 }
-function buildCats(selected) {
+function closeAdd() {
+  document.getElementById('addpanel').classList.remove('open');
+}
+function buildCats(cat) {
+  selectedCat = cat;
   const catsEl = document.getElementById('cats');
   if(!catsEl) return;
-  catsEl.innerHTML = Object.keys(CATEGORIES).map(c => 
-    '<button class="' + (c===selected?'active':'') + '" onclick="buildCats(\'' + c + '\')">' + c + '</button>'
+  catsEl.innerHTML = Object.keys(CATEGORIES).map(c =>
+    '<button class="' + (c===cat?'active':'') + '" onclick="buildCats(\'' + c + '\')">' + c + '</button>'
   ).join('');
   const grid = document.getElementById('grid');
-  if(grid && CATEGORIES[selected]) {
-    grid.innerHTML = CATEGORIES[selected].map(e => 
-      '<div class="exercise-item" onclick="document.getElementById(\'custom\').value=\'' + e + '\'">' + e + '</div>'
+  if(grid) {
+    grid.innerHTML = CATEGORIES[cat].map(e =>
+      '<div class="exercise-item" onclick="document.getElementById(\'custom\').value=\'' + e.replace(/'/g,"\\'") + '\'">' + e + '</div>'
     ).join('');
   }
 }
@@ -208,15 +210,16 @@ function confirmEx() {
   if(!name) return alert('Select or type an exercise name');
   current.exercises.push({name, sets:[{reps:'',weight:'',rpe:'',unit:'kg'}]});
   lastAddedIndex = current.exercises.length - 1;
-  showAddPanel = false;
-  renderLog();
+  closeAdd();
+  renderEx();
+  if(input) input.value = '';
 }
 function renderEx() {
   const el = document.getElementById('exlist');
   if(!el) return;
   el.innerHTML = current.exercises.map((ex,ei)=> 
     '<div class="card' + (ei===lastAddedIndex?' flash':'') + '"><h3>' + ex.name + 
-    ' <button onclick="current.exercises.splice(' + ei + ',1);renderLog()" style="float:right;background:#ef4444;color:white;border:none;border-radius:4px;padding:2px 8px;">×</button></h3>' +
+    ' <button onclick="removeEx(' + ei + ')" style="float:right;background:#ef4444;color:white;border:none;border-radius:4px;padding:2px 8px;">×</button></h3>' +
     ex.sets.map((s,si)=> 
       '<div class="set-row"><span>' + (si+1) + '</span>' +
       '<input type="number" placeholder="Reps" value="' + (s.reps||'') + '" onchange="current.exercises[' + ei + '].sets[' + si + '].reps=this.value">' +
@@ -224,15 +227,23 @@ function renderEx() {
       '<input type="number" step="0.5" placeholder="RPE" value="' + (s.rpe||'') + '" onchange="current.exercises[' + ei + '].sets[' + si + '].rpe=this.value">' +
       '<select onchange="current.exercises[' + ei + '].sets[' + si + '].unit=this.value"><option' + (s.unit==='kg'?' selected':'') + '>kg</option><option' + (s.unit==='lb'?' selected':'') + '>lb</option></select></div>'
     ).join('') +
-    '<button class="btn" onclick="current.exercises[' + ei + '].sets.push({reps:\'\',weight:\'\',rpe:\'\',unit:\'kg\'});renderLog()">+ Set</button></div>'
+    '<button class="btn" onclick="addSet(' + ei + ')">+ Set</button></div>'
   ).join('');
-  if(lastAddedIndex >= 0) setTimeout(() => { lastAddedIndex = -1; }, 900);
+  if(lastAddedIndex >= 0) setTimeout(() => { lastAddedIndex = -1; }, 700);
+}
+function removeEx(i) {
+  current.exercises.splice(i,1);
+  renderEx();
+}
+function addSet(i) {
+  current.exercises[i].sets.push({reps:'',weight:'',rpe:'',unit:'kg'});
+  renderEx();
 }
 async function finishW() {
   if(!current.exercises.length) return alert('Add at least one exercise');
   current.duration = Math.floor((Date.now()-startTime)/1000);
   await saveWorkout(current);
-  current = null; startTime = null; showAddPanel = false;
+  current = null; startTime = null;
   await load();
   show('history');
 }
