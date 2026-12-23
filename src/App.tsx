@@ -82,7 +82,6 @@ function App() {
   const weekWorkouts = store.workouts.filter(w => w.endedAt >= weekStart());
   const weekSets = weekWorkouts.reduce((n, w) => n + w.sets.length, 0);
   const weekMinutes = Math.round(weekWorkouts.reduce((n, w) => n + w.endedAt - w.startedAt, 0) / 60000);
-  const weekCalories = Math.round(weekWorkouts.reduce((n, w) => n + w.sets.reduce((a, s) => a + Math.max(1, s.seconds) * 0.12, 0), 0));
   const streak = useMemo(() => {
     let count = 0;
     for (let i = 0; i < 30; i++) {
