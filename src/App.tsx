@@ -251,6 +251,7 @@ function App() {
               <>
                 <div className="session-banner"><div><span className="session-label"><i></i> ACTIVE SESSION</span><strong>{duration(now - active.startedAt)}</strong><small>Started {new Date(active.startedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</small></div><div className="session-count"><strong>{active.sets.length}</strong><span>SETS LOGGED</span></div></div>
                 {selectedExercise ? (
+                  <>
                   <div className="scoreboard-panel">
                     <button className="back-link" onClick={() => { setSetStartedAt(null); setSelected(null); setStore(s => s.active ? ({ ...s, active: { ...s.active, selectedExercise: null } }) : s); }}>← All exercises</button>
                     <div className="scoreboard-topline"><span className="score-category">{selectedExercise.category.toUpperCase()}</span><span className="athlete-name">👤 {name || "ATHLETE"}</span><span className={setStartedAt ? "exercise-status live" : "exercise-status"}>{setStartedAt ? "● LIVE" : "READY"}</span></div>
@@ -278,6 +279,7 @@ function App() {
                   <div className="score-options-head"><span>OPTIONS</span><button onClick={()=>setOptionsOpen(v=>!v)}>{optionsOpen ? "Hide ▲" : "Show ▼"}</button></div>
                   {optionsOpen && <div className="score-options"><label>Planned sets<div className="stepper"><button onClick={()=>setTargetSets(v=>Math.max(1,v-1))}>−</button><strong>{targetSets}</strong><button onClick={()=>setTargetSets(v=>Math.min(20,v+1))}>＋</button></div></label><p>Completed sets are saved automatically when you finish a timed set. Lap counts, distance, speed and resistance are saved with each cardio set.</p></div>}
                   {active.sets.filter(s => s.exercise === selectedExercise.name).length > 0 && <div className="logged-list"><p className="eyebrow">SET SCORECARD</p>{active.sets.filter(s => s.exercise === selectedExercise.name).map((s, i) => <div className="logged-row" key={s.id}><span>Set {i + 1} · {s.laps ?? 0} laps</span><strong>{s.reps ? s.reps + " reps" + (s.weight ? " · " + s.weight + " kg" : "") : duration(s.seconds * 1000)}{s.distanceKm ? " · "+s.distanceKm+" km" : ""}</strong></div>)}</div>}
+                  </>
                 ) : (
                   <>
                     <div className="section-heading"><div><p className="eyebrow">EXERCISE LIBRARY</p><h2>Choose an exercise</h2></div></div>
