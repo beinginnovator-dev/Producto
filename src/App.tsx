@@ -64,7 +64,7 @@ function App() {
   const [store, setStore] = useState<Store>(readStore);
   const [tab, setTab] = useState<Tab>("home");
   const [category, setCategory] = useState<Category>("Cardio");
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(() => readStore().active?.selectedExercise ?? null);
   const [reps, setReps] = useState(10);
   const [weight, setWeight] = useState(0);
   const [seconds, setSeconds] = useState(30);
@@ -183,7 +183,7 @@ function App() {
 
             <div className="section-heading"><div><p className="eyebrow">FIND YOUR NEXT MOVE</p><h2>Explore exercises</h2></div><button className="text-button" onClick={() => setTab("train")}>View all <span>→</span></button></div>
             <div className="category-tabs">{categories.map(c => <button key={c} className={category === c ? "category-tab active" : "category-tab"} onClick={() => setCategory(c)}>{c}</button>)}</div>
-            <div className="exercise-grid">{exercises.filter(e => e.category === category).slice(0, 4).map(e => <button key={e.name} className="exercise-card" onClick={() => { if (!active) startWorkout(); chooseExercise(e); setTab("train"); }}><span className="exercise-icon">{e.icon}</span><span className="exercise-name">{e.name}</span><span className="exercise-meta">{lastExerciseCount(e.name)} sets logged</span><span className="exercise-arrow">↗</span></button>)}</div>
+            <div className="exercise-grid">{exercises.filter(e => e.category === category).slice(0, 4).map(e => <button key={e.name} className="exercise-card" onClick={() => { if (!active) { const fresh: ActiveWorkout = { id: String(Date.now()), startedAt: Date.now(), sets: [], selectedExercise: e.name }; setStore(s => ({ ...s, active: fresh })); setSelected(e.name); setReps(10); setWeight(0); setSeconds(e.kind === "cardio" ? 600 : 30); } else { chooseExercise(e); } setTab("train"); }}><span className="exercise-icon">{e.icon}</span><span className="exercise-name">{e.name}</span><span className="exercise-meta">{lastExerciseCount(e.name)} sets logged</span><span className="exercise-arrow">↗</span></button>)}</div>
 
             <div className="section-heading history-heading"><div><p className="eyebrow">KEEP THE RECORD</p><h2>Recent workouts</h2></div><button className="text-button" onClick={() => setTab("progress")}>See history <span>→</span></button></div>
             {lastWorkout ? <div className="recent-card"><div className="recent-icon">✳</div><div className="recent-info"><strong>Workout session</strong><span>{dateLabel(lastWorkout.startedAt)} · {lastWorkout.sets.length} sets</span></div><strong className="recent-time">{duration(lastWorkout.endedAt - lastWorkout.startedAt)}</strong></div> : <div className="empty-card"><span>◷</span><strong>Your first session starts here.</strong><p>Completed workouts will appear here.</p></div>}
