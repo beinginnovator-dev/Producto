@@ -193,3 +193,16 @@ input:focus{border-color:var(--mint)}
 .quick-action strong{font-size:12px}.quick-action small{font-size:10px;color:#92a196;margin-top:3px}
 @media(max-width:850px){.dash-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.dash-greeting{margin-bottom:20px}.dash-hero{min-height:215px;padding:22px 20px}.dash-hero-copy{max-width:72%}.dash-hero h2{font-size:25px}.dash-hero p{font-size:12px;line-height:1.5}.dash-hero-visual{position:absolute;right:-22px;top:28px;width:122px;height:125px;opacity:.65;transform:rotate(7deg)}.dash-hero-visual span{font-size:55px}.dash-hero-visual small{font-size:8px}.dash-metrics{gap:9px;margin-bottom:24px}.dash-metric{min-height:132px;padding:13px;border-radius:16px}.dash-metric strong{font-size:27px}.dash-metric small{font-size:9px}.dash-section-head h2{font-size:19px}.dash-panel{padding:16px;border-radius:17px}.weekly-chart{height:150px;gap:6px}.chart-track{height:90px;width:55%}.dash-two-col{grid-template-columns:1fr;gap:0}.dash-two-col .dash-panel{margin-bottom:12px}.dash-quick-actions{gap:9px}.quick-action{padding:11px;grid-template-columns:31px 1fr;column-gap:8px}.quick-action>span{width:30px;height:30px}.quick-action strong{font-size:11px}.quick-action small{font-size:9px}.dash-period,.dash-total{font-size:9px}}
+
+
+.records-panel{margin-top:0}
+.records-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.records-grid>div{display:flex;flex-direction:column;gap:5px;padding:12px;border:1px solid #ffffff12;border-radius:13px;background:#ffffff08}
+.records-grid span{font-size:8px;letter-spacing:.8px;color:#a5b5cb;font-weight:800}
+.records-grid strong{font-size:21px;color:#c4f36b}
+.records-grid small{font-size:9px;color:#94a5bd}
+.milestone-line{display:flex;justify-content:space-between;gap:10px;margin-top:17px;color:#c8d5e8;font-size:10px}
+.milestone-line strong{color:#c4f36b}
+.milestone-track{height:7px;border-radius:10px;background:#ffffff12;overflow:hidden;margin-top:9px}
+.milestone-track span{display:block;height:100%;border-radius:10px;background:linear-gradient(90deg,#a38aff,#c4f36b)}
+@media(max-width:560px){.records-grid{gap:7px}.records-grid>div{padding:10px 8px}.records-grid strong{font-size:18px}.records-grid span{font-size:7px}.milestone-line{font-size:9px}}
